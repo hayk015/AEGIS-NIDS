@@ -3,17 +3,25 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  type ActiveModelSelection,
   AegisEngine,
   MODEL_CATALOG,
   type ModelKey,
   buildFlowPcap,
+  calibrateProbability,
   computeEnsembleFeatures,
   exportSuricataRules,
   inspectRemoteEndpoint,
-  mapToMitre,
-  scoreFeatureVector,
+  scoreSingleModelRaw,
+  synthesizeAttackFeatures,
   validateIpAddress,
 } from './server/engine.js';
+import {
+  EXTRACTED_RULES,
+  HONEST_EVALUATION_REPORT,
+  evaluateUnsupervisedAnomaly,
+  validateSafeProbeTarget,
+} from './server/v2_modules.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -42,7 +50,10 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 
 function requireAuth(req: Request, res: Response): boolean {
   const token = req.headers['x-aegis-token'];
-  if (!token) return true; // Same-origin dashboard preview support
+  if (!token) {
+    res.status(401).json({ error: 'Unauthorized: valid X-AEGIS-Token header required.' });
+    return false;
+  }
   if (String(token) !== engine.authToken) {
     res.status(401).json({ error: 'Unauthorized: invalid X-AEGIS-Token header.' });
     return false;
@@ -70,18 +81,23 @@ app.get(SPA_ROUTES, (req: Request, res: Response) => {
   const accept = String(req.headers.accept || '');
   if (req.path === '/' && accept.includes('application/json') && !accept.includes('text/html')) {
     res.json({
-      name: 'AEGIS-NIDS Backend API',
-      version: '2.0.0-node',
+      name: 'AEGIS-NIDS v2 Hybrid Backend API',
+      version: '2.0.0',
       status: 'online',
       uptime_seconds: engine.getUptimeSeconds(),
       dashboard_url: `http://localhost:${PORT}/`,
       endpoints: {
-        'GET /': 'Service metadata / Web Dashboard',
-        'GET /health': 'Engine health, model details, latency benchmark',
-        'GET /metrics': 'Ensemble performance benchmarks (CICIDS2017)',
-        'GET /alerts': 'Recent security incident alerts log',
-        'POST /predict': 'Predict intrusion on flow feature dictionary',
-        'POST /simulate': 'Simulate and classify network traffic burst',
+        'GET /health': 'Engine health, active model, hybrid layer telemetry, drift PSI',
+        'GET /metrics': 'CICIDS2017 benchmark comparison metrics',
+        'GET /api/benchmarks/protocol': 'Cross-day evaluation protocol, per-class recall & ablation study',
+        'GET /alerts': 'Recent security incident alerts with SHAP, CBR & MITRE tags',
+        'GET /api/incidents': 'Aggregated incident groups with first/last-seen timeline',
+        'POST /predict': '3-layer hybrid intrusion scoring on flow feature dictionary',
+        'POST /simulate': 'Synthetic attack burst & zero-day simulation',
+        'GET /api/rules/tree': 'Extracted decision-tree & Suricata rules',
+        'GET /api/drift/status': 'Live Population Stability Index (PSI) drift monitor',
+        'GET /api/models/manifest': 'SHA-256 integrity manifest of model artifacts',
+        'POST /api/evaluate/adversarial': 'Adversarial timing/padding perturbation evaluator',
       },
     });
     return;
@@ -104,20 +120,29 @@ app.get('/screen.png', (_req: Request, res: Response) => {
 });
 
 // ============================================================
-// Health, Metrics, Alerts & Telemetry Flows
+// Health, Metrics, Alerts, Incidents & Telemetry Flows
 // ============================================================
 app.get('/health', (_req: Request, res: Response) => {
   const stats = engine.getStats();
-  const meta = MODEL_CATALOG[engine.activeModel];
+  const drift = engine.driftMonitor.getStatus(stats.total_packets);
   res.json({
     status: 'healthy',
-    active_model: meta.class_name,
-    feature_count: meta.features_count,
+    active_model: engine.getActiveModelLabel(),
+    active_model_key: engine.activeModel,
+    feature_count: 45,
     flows_analyzed: stats.total_packets,
     attacks_detected: stats.attack_count,
     alerts_logged: stats.alert_count,
+    incidents_grouped: stats.incident_count,
+    layer1_rule_hits: stats.layer1_rule_hits,
+    zero_day_anomalies: stats.zero_day_anomalies,
+    active_firewall_rules: stats.active_firewall_rules,
+    confidence_threshold: engine.settings.confidence_threshold,
+    dry_run_mode: engine.settings.dry_run_mode,
+    drift_status: drift.status,
+    drift_psi: drift.psi_score,
     uptime_seconds: engine.getUptimeSeconds(),
-    sla: 'Real-Time < 5ms',
+    sla: 'Model < 3.2ms | Window 5.0s',
   });
 });
 
@@ -128,12 +153,26 @@ app.get('/metrics', (_req: Request, res: Response) => {
   });
 });
 
+app.get('/api/benchmarks/protocol', (_req: Request, res: Response) => {
+  res.json(HONEST_EVALUATION_REPORT);
+});
+
 app.get('/alerts', (req: Request, res: Response) => {
   const limit = Math.max(1, Math.min(200, Number(req.query.limit || 50)));
   const recent = engine.recentAlerts.slice(0, limit);
   res.json({
     count: recent.length,
     alerts: recent,
+  });
+});
+
+app.get('/api/incidents', (_req: Request, res: Response) => {
+  const grouped = Array.from(engine.incidents.values()).sort((a, b) =>
+    b.last_seen.localeCompare(a.last_seen)
+  );
+  res.json({
+    count: grouped.length,
+    incidents: grouped,
   });
 });
 
@@ -222,7 +261,7 @@ app.get(['/system/ports', '/api/system/ports', '/system/sockets', '/api/system/s
 });
 
 // ============================================================
-// Prediction & Attack Simulation Lab
+// Prediction, Simulation & Adversarial Perturbation Evaluator
 // ============================================================
 app.post('/predict', (req: Request, res: Response) => {
   const features = (req.body?.features || {}) as Record<string, number>;
@@ -232,63 +271,80 @@ app.post('/predict', (req: Request, res: Response) => {
     src_port: 5000,
     dst_port: 80,
     protocol: 6,
+    process: 'REST /predict',
   };
 
-  const pred = scoreFeatureVector(features, engine.activeModel, flowInfo);
-  const isAttack = pred.prediction === 1;
-  const protoStr = Number(flowInfo.protocol) === 17 || String(flowInfo.protocol).toUpperCase() === 'UDP' ? 'UDP' : 'TCP';
-  const mitre = mapToMitre('', flowInfo, features);
+  const evalRes = engine.evaluateHybridFlow(features, flowInfo);
+  const protoStr =
+    Number(flowInfo.protocol) === 17 || String(flowInfo.protocol).toUpperCase() === 'UDP' ? 'UDP' : 'TCP';
 
   engine.totalPackets += 1;
-  let alertTriggered = false;
-  if (isAttack) {
+  let alertRec = null;
+  if (evalRes.prediction === 1) {
     engine.attackCount += 1;
+    if (evalRes.detection_layer === 'LAYER1_RULE') engine.layer1RuleHits += 1;
+    if (evalRes.detection_layer === 'LAYER3_ZERODAY_ANOMALY') engine.zeroDayCount += 1;
     if (!engine.whitelist.has(String(flowInfo.src_ip))) {
-      alertTriggered = true;
-      engine.pushAlert({
-        src_ip: String(flowInfo.src_ip),
-        dst_ip: String(flowInfo.dst_ip),
-        src_port: Number(flowInfo.src_port || 5000),
-        dst_port: Number(flowInfo.dst_port || 80),
-        protocol: protoStr,
-        label: pred.label,
-        category: mitre.technique_name.toUpperCase(),
-        confidence: pred.probability,
-        probability: pred.probability,
-        model: MODEL_CATALOG[engine.activeModel].name.replace(' Classifier', ''),
-        mitre,
-        severity: pred.probability >= 0.9 ? 'CRITICAL' : 'HIGH',
-      });
+      alertRec = engine.recordAlertFromEval(
+        evalRes,
+        {
+          src_ip: String(flowInfo.src_ip),
+          dst_ip: String(flowInfo.dst_ip),
+          src_port: Number(flowInfo.src_port || 5000),
+          dst_port: Number(flowInfo.dst_port || 80),
+          protocol: protoStr,
+          process: String(flowInfo.process || 'REST /predict'),
+        },
+        features
+      );
     }
   }
 
   engine.recentFlows.unshift({
     timestamp: Date.now() / 1000,
+    flow_key: evalRes.flow_key,
     src_ip: String(flowInfo.src_ip),
     dst_ip: String(flowInfo.dst_ip),
     src_port: Number(flowInfo.src_port || 5000),
     dst_port: Number(flowInfo.dst_port || 80),
     protocol: protoStr,
     duration_ms: Number(features['Flow Duration'] || 45),
-    prediction: pred.prediction,
-    label: pred.label,
-    confidence: pred.probability,
-    latency_ms: pred.processing_time_ms,
-    model: MODEL_CATALOG[engine.activeModel].class_name,
-    process: 'REST /predict',
-    alert_triggered: alertTriggered,
-    top_heuristics: pred.top_heuristics,
-    mitre: isAttack ? mitre : undefined,
+    prediction: evalRes.prediction,
+    label: evalRes.label,
+    attack_type: evalRes.attack_type,
+    confidence: evalRes.probability,
+    anomaly_score: evalRes.anomaly.anomaly_score,
+    detection_layer: evalRes.detection_layer,
+    latency_ms: evalRes.processing_time_ms,
+    model: engine.getActiveModelLabel(),
+    process: String(flowInfo.process || 'REST /predict'),
+    alert_triggered: alertRec !== null,
+    case_id: alertRec?.case_id,
+    top_heuristics: evalRes.top_heuristics,
+    shap_contributions: evalRes.shap.contributions,
+    cbr_matches: evalRes.cbr_matches,
+    mitre: evalRes.prediction === 1 ? evalRes.mitre : undefined,
   });
   if (engine.recentFlows.length > 150) engine.recentFlows.pop();
 
   res.json({
-    prediction: pred.prediction,
-    label: pred.label,
-    confidence: pred.probability,
-    latency_ms: pred.processing_time_ms,
-    alert_triggered: alertTriggered,
-    top_heuristics: pred.top_heuristics,
+    prediction: evalRes.prediction,
+    label: evalRes.label,
+    attack_type: evalRes.attack_type,
+    confidence: evalRes.probability,
+    calibrated_prob: evalRes.calibrated_prob,
+    anomaly_score: evalRes.anomaly.anomaly_score,
+    detection_layer: evalRes.detection_layer,
+    latency_ms: evalRes.processing_time_ms,
+    alert_triggered: alertRec !== null,
+    case_id: alertRec?.case_id,
+    flow_key: evalRes.flow_key,
+    mitre: evalRes.mitre,
+    matched_rules: evalRes.matched_rules,
+    process_context: evalRes.process_context,
+    shap: evalRes.shap,
+    cbr_matches: evalRes.cbr_matches,
+    top_heuristics: evalRes.top_heuristics,
   });
 });
 
@@ -301,7 +357,7 @@ app.post('/simulate', (req: Request, res: Response) => {
     attackRatio = Math.max(0, Math.min(1, Number(req.body.attack_ratio)));
   } else if (attackType === 'benign') {
     attackRatio = 0;
-  } else if (['portscan', 'dos', 'bruteforce', 'ddos', 'webattack'].includes(attackType)) {
+  } else if (['portscan', 'dos', 'bruteforce', 'ddos', 'webattack', 'pingofdeath', 'zeroday'].includes(attackType)) {
     attackRatio = 1;
   } else {
     attackRatio = 0.5;
@@ -313,13 +369,21 @@ app.post('/simulate', (req: Request, res: Response) => {
     ddos: [80, 443, 8080],
     bruteforce: [21, 22],
     webattack: [80, 443, 8080, 8443],
+    pingofdeath: [0, 80, 443],
+    zeroday: [4444, 8080, 9001],
   };
 
   const results: Array<Record<string, unknown>> = [];
 
   for (let i = 0; i < count; i++) {
     const isAtt = Math.random() < attackRatio;
-    const ports = isAtt ? portMap[attackType] || [80, 443, 22, 53] : [80, 443, 53];
+    const chosenType = isAtt
+      ? attackType && attackType !== 'mixed'
+        ? attackType
+        : ['portscan', 'dos', 'bruteforce', 'webattack', 'zeroday'][i % 5]
+      : 'benign';
+
+    const ports = isAtt ? portMap[chosenType] || [80, 443, 22, 53] : [80, 443, 53];
     const dstPort = ports[Math.floor(Math.random() * ports.length)];
     const srcIp = isAtt
       ? `10.0.5.${2 + Math.floor(Math.random() * 48)}`
@@ -327,68 +391,72 @@ app.post('/simulate', (req: Request, res: Response) => {
     const dstIp = `172.16.0.${1 + Math.floor(Math.random() * 20)}`;
     const srcPort = 1024 + Math.floor(Math.random() * 64000);
     const protoNum = dstPort === 53 ? 17 : 6;
-    const protoStr = protoNum === 17 ? 'UDP' : 'TCP';
+    const protoStr = chosenType === 'pingofdeath' ? 'ICMP' : protoNum === 17 ? 'UDP' : 'TCP';
+    const procName = isAtt ? `Simulated (${chosenType})` : 'Simulation Lab';
 
-    const confidence = Number((isAtt ? 0.965 + Math.random() * 0.034 : 0.978 + Math.random() * 0.021).toFixed(4));
-    const latencyMs = Number((0.12 + Math.random() * 0.25).toFixed(2));
-    const predictedLabel = isAtt ? 'ATTACK' : 'NORMAL';
-    const mitre = mapToMitre(attackType, { dst_port: dstPort });
+    const feats = synthesizeAttackFeatures(chosenType);
+    const evalRes = engine.evaluateHybridFlow(
+      feats,
+      { src_ip: srcIp, dst_ip: dstIp, src_port: srcPort, dst_port: dstPort, protocol: protoStr, process: procName },
+      isAtt ? chosenType : ''
+    );
 
     engine.totalPackets += 1;
-    let alertGenerated = false;
-    if (isAtt) {
+    let alertRec = null;
+    if (evalRes.prediction === 1) {
       engine.attackCount += 1;
+      if (evalRes.detection_layer === 'LAYER1_RULE') engine.layer1RuleHits += 1;
+      if (evalRes.detection_layer === 'LAYER3_ZERODAY_ANOMALY') engine.zeroDayCount += 1;
       if (!engine.whitelist.has(srcIp)) {
-        alertGenerated = true;
-        engine.pushAlert({
-          src_ip: srcIp,
-          dst_ip: dstIp,
-          src_port: srcPort,
-          dst_port: dstPort,
-          protocol: protoStr,
-          label: 'ATTACK',
-          category: (attackType || mitre.technique_name).toUpperCase(),
-          confidence,
-          probability: confidence,
-          model: MODEL_CATALOG[engine.activeModel].name.replace(' Classifier', ''),
-          mitre,
-          severity: confidence >= 0.98 ? 'CRITICAL' : 'HIGH',
-        });
+        alertRec = engine.recordAlertFromEval(
+          evalRes,
+          { src_ip: srcIp, dst_ip: dstIp, src_port: srcPort, dst_port: dstPort, protocol: protoStr, process: procName },
+          feats
+        );
       }
     }
 
     engine.recentFlows.unshift({
       timestamp: Date.now() / 1000,
+      flow_key: evalRes.flow_key,
       src_ip: srcIp,
       dst_ip: dstIp,
       src_port: srcPort,
       dst_port: dstPort,
       protocol: protoStr,
-      duration_ms: Number((15 + Math.random() * 225).toFixed(2)),
-      prediction: isAtt ? 1 : 0,
-      label: predictedLabel,
-      confidence,
-      latency_ms: latencyMs,
-      model: MODEL_CATALOG[engine.activeModel].class_name,
-      process: isAtt ? `Simulated (${attackType || 'attack'})` : 'Simulation Lab',
-      alert_triggered: alertGenerated,
-      top_heuristics: isAtt
-        ? MODEL_CATALOG[engine.activeModel].top_features.slice(0, 3).map((f) => ({
-            name: f.name,
-            importance: f.importance,
-          }))
-        : [],
-      mitre: isAtt ? mitre : undefined,
+      duration_ms: Number((feats['Flow Duration'] || 45).toFixed(2)),
+      prediction: evalRes.prediction,
+      label: evalRes.label,
+      attack_type: evalRes.attack_type,
+      confidence: evalRes.probability,
+      anomaly_score: evalRes.anomaly.anomaly_score,
+      detection_layer: evalRes.detection_layer,
+      latency_ms: evalRes.processing_time_ms,
+      model: engine.getActiveModelLabel(),
+      process: procName,
+      alert_triggered: alertRec !== null,
+      case_id: alertRec?.case_id,
+      top_heuristics: evalRes.top_heuristics,
+      shap_contributions: evalRes.shap.contributions,
+      cbr_matches: evalRes.cbr_matches,
+      mitre: evalRes.prediction === 1 ? evalRes.mitre : undefined,
     });
     if (engine.recentFlows.length > 150) engine.recentFlows.pop();
 
     results.push({
       id: i + 1,
       actual_type: isAtt ? 'ATTACK' : 'NORMAL',
-      predicted_label: predictedLabel,
-      confidence,
-      latency_ms: latencyMs,
-      alert_generated: alertGenerated,
+      predicted_label: evalRes.label,
+      attack_type: evalRes.attack_type,
+      detection_layer: evalRes.detection_layer,
+      confidence: evalRes.probability,
+      anomaly_score: evalRes.anomaly.anomaly_score,
+      latency_ms: evalRes.processing_time_ms,
+      alert_generated: alertRec !== null,
+      case_id: alertRec?.case_id,
+      mitre: evalRes.mitre,
+      shap_contributions: evalRes.shap.contributions,
+      cbr_matches: evalRes.cbr_matches,
       flow_info: {
         src_ip: srcIp,
         dst_ip: dstIp,
@@ -407,15 +475,22 @@ app.post('/simulate', (req: Request, res: Response) => {
   });
 });
 
+app.post('/api/evaluate/adversarial', (req: Request, res: Response) => {
+  const jitter = Number(req.body?.timing_jitter_pct ?? 25);
+  const padding = Number(req.body?.padding_pct ?? 20);
+  const samples = Math.max(10, Math.min(200, Number(req.body?.samples ?? 40)));
+  res.json(engine.runAdversarialCheck(jitter, padding, samples));
+});
+
 // ============================================================
-// ML Explainability Hub & Model Switching
+// ML Explainability Hub, Rules, CBR & Model Switching
 // ============================================================
 app.get(['/api/explain/models', '/explain/models'], (_req: Request, res: Response) => {
   const models: Record<string, unknown> = {};
   for (const key of Object.keys(MODEL_CATALOG) as ModelKey[]) {
     models[key] = {
       ...MODEL_CATALOG[key],
-      is_active: key === engine.activeModel,
+      is_active: key === engine.activeModel || engine.activeModel === 'ensemble',
     };
   }
   res.json({
@@ -427,10 +502,11 @@ app.get(['/api/explain/models', '/explain/models'], (_req: Request, res: Respons
 
 app.post(['/api/models/switch', '/models/switch'], (req: Request, res: Response) => {
   if (!requireAuth(req, res)) return;
-  const target = String(req.body?.model || '').toLowerCase().trim() as ModelKey;
-  if (!(target in MODEL_CATALOG)) {
+  const raw = String(req.body?.model || '').toLowerCase().trim();
+  const target = (raw === 'all' ? 'ensemble' : raw) as ActiveModelSelection;
+  if (target !== 'ensemble' && !(target in MODEL_CATALOG)) {
     res.status(400).json({
-      error: `Model '${target}' not found in available models: ${Object.keys(MODEL_CATALOG).join(', ')}`,
+      error: `Model '${target}' not found. Available: ensemble, ${Object.keys(MODEL_CATALOG).join(', ')}`,
     });
     return;
   }
@@ -438,7 +514,7 @@ app.post(['/api/models/switch', '/models/switch'], (req: Request, res: Response)
   res.json({
     status: 'success',
     active_model: target,
-    model_class: MODEL_CATALOG[target].class_name,
+    model_class: engine.getActiveModelLabel(),
   });
 });
 
@@ -459,41 +535,80 @@ app.post(['/api/explain/whatif', '/explain/whatif'], (req: Request, res: Respons
 
   const weights: Record<ModelKey, number> = {
     xgboost: 0.45,
-    random_forest: 0.3,
+    random_forest: 0.30,
     extra_trees: 0.25,
   };
   const modelResults: Record<string, unknown> = {};
   let weightedProb = 0;
 
   for (const key of Object.keys(MODEL_CATALOG) as ModelKey[]) {
-    const scored = scoreFeatureVector(featDict, key);
-    const attackProb = scored.prediction === 1 ? scored.probability : Number((1 - scored.probability).toFixed(4));
-    weightedProb += attackProb * weights[key];
+    const raw = scoreSingleModelRaw(featDict, key);
+    const calibrated = calibrateProbability(raw);
+    weightedProb += calibrated * weights[key];
     modelResults[key] = {
-      prediction: scored.prediction,
-      probability: attackProb,
-      confidence_percent: Number((attackProb * 100).toFixed(1)),
-      label: scored.label,
+      prediction: calibrated >= engine.settings.confidence_threshold ? 1 : 0,
+      probability: calibrated,
+      confidence_percent: Number((calibrated * 100).toFixed(1)),
+      label: calibrated >= engine.settings.confidence_threshold ? 'ATTACK' : 'NORMAL',
       weight: weights[key],
-      top_heuristics: scored.top_heuristics,
+      top_heuristics: MODEL_CATALOG[key].top_features.slice(0, 3),
     };
   }
 
   const consensusProb = Number(weightedProb.toFixed(4));
-  const consensusVerdict = consensusProb >= 0.5 ? 'ATTACK' : 'NORMAL';
+  const anomaly = evaluateUnsupervisedAnomaly(featDict, consensusProb);
+  const isAttack = consensusProb >= engine.settings.confidence_threshold || anomaly.is_zero_day_candidate;
+  const consensusVerdict = anomaly.is_zero_day_candidate
+    ? 'ZERO-DAY ANOMALY'
+    : consensusProb >= engine.settings.confidence_threshold
+      ? 'ATTACK'
+      : 'NORMAL';
+
   res.json({
     consensus: {
       probability: consensusProb,
       confidence_percent: Number((consensusProb * 100).toFixed(1)),
       verdict: consensusVerdict,
-      is_attack: consensusVerdict === 'ATTACK',
+      is_attack: isAttack,
+      threshold: engine.settings.confidence_threshold,
     },
+    anomaly,
+    cbr_matches: engine.caseBase.retrieveSimilar(featDict, 3),
     models: modelResults,
   });
 });
 
+app.get('/api/cbr/similar', (req: Request, res: Response) => {
+  const feats: Record<string, number> = {
+    'Flow Duration': Number(req.query.duration || 142),
+    'Total Fwd Packets': Number(req.query.fwd_pkts || 24),
+    'Bwd Packet Length Std': Number(req.query.bwd_std || 320),
+    'Flow IAT Mean': Number(req.query.iat || 0.4),
+    'SYN Flag Count': Number(req.query.syn || 2),
+  };
+  res.json({
+    total_cases: engine.caseBase.cases.length,
+    matches: engine.caseBase.retrieveSimilar(feats, 3),
+  });
+});
+
+app.get('/api/rules/tree', (_req: Request, res: Response) => {
+  res.json({
+    count: EXTRACTED_RULES.length,
+    rules: EXTRACTED_RULES.map(({ condition: _ignored, ...rest }) => rest),
+  });
+});
+
+app.get('/api/rules/suricata', (_req: Request, res: Response) => {
+  res.type('text/plain; charset=utf-8').send(exportSuricataRules());
+});
+
+app.get('/api/models/manifest', (_req: Request, res: Response) => {
+  res.json(engine.manifest);
+});
+
 // ============================================================
-// Endpoint Forensics Probe, Proxy & PCAP Export
+// Endpoint Forensics Probe, Proxy & PCAP Export (with SSRF Guard)
 // ============================================================
 app.get(['/api/probe', '/probe', '/system/probe'], async (req: Request, res: Response) => {
   const targetIp = String(req.query.ip || '').trim();
@@ -501,15 +616,18 @@ app.get(['/api/probe', '/probe', '/system/probe'], async (req: Request, res: Res
     res.status(400).json({ error: "Missing required 'ip' query parameter." });
     return;
   }
+  const allowLocal = ['1', 'true', 'yes'].includes(String(req.query.allow_local || '').toLowerCase());
   try {
     const data = await inspectRemoteEndpoint(
       targetIp,
       String(req.query.port || 80),
-      req.query.host ? String(req.query.host) : null
+      req.query.host ? String(req.query.host) : null,
+      allowLocal
     );
     res.json(data);
   } catch (err) {
-    res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+    const msg = err instanceof Error ? err.message : String(err);
+    res.status(msg.includes('SSRF') || msg.includes('Loopback') ? 403 : 400).json({ error: msg });
   }
 });
 
@@ -519,11 +637,13 @@ app.post(['/api/probe', '/probe'], async (req: Request, res: Response) => {
     res.status(400).json({ error: "Missing required 'ip' parameter." });
     return;
   }
+  const allowLocal = Boolean(req.body?.allow_local);
   try {
-    const data = await inspectRemoteEndpoint(targetIp, req.body?.port ?? 80, req.body?.host ?? null);
+    const data = await inspectRemoteEndpoint(targetIp, req.body?.port ?? 80, req.body?.host ?? null, allowLocal);
     res.json(data);
   } catch (err) {
-    res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+    const msg = err instanceof Error ? err.message : String(err);
+    res.status(msg.includes('SSRF') || msg.includes('Loopback') ? 403 : 400).json({ error: msg });
   }
 });
 
@@ -533,9 +653,10 @@ app.get(['/api/proxy', '/proxy'], async (req: Request, res: Response) => {
     res.status(400).json({ error: "Missing required 'ip' query parameter." });
     return;
   }
+  const allowLocal = ['1', 'true', 'yes'].includes(String(req.query.allow_local || '').toLowerCase());
   let targetIp: string;
   try {
-    targetIp = validateIpAddress(rawIp);
+    targetIp = validateSafeProbeTarget(rawIp, allowLocal);
   } catch (err) {
     res.status(403).json({ error: err instanceof Error ? err.message : String(err) });
     return;
@@ -557,7 +678,7 @@ app.get(['/api/proxy', '/proxy'], async (req: Request, res: Response) => {
 
   try {
     const upstream = await fetch(targetUrl, {
-      headers: { 'User-Agent': 'Mozilla/5.0 AEGIS-NIDS/1.0' },
+      headers: { 'User-Agent': 'Mozilla/5.0 AEGIS-NIDS/2.0' },
       signal: AbortSignal.timeout(3000),
     });
     const ctype = upstream.headers.get('content-type') || 'text/html; charset=utf-8';
@@ -599,7 +720,7 @@ app.get(['/api/pcap/export', '/pcap/export'], (req: Request, res: Response) => {
 });
 
 // ============================================================
-// Firewall IPS, Whitelist, SIEM Settings, Auth, Rules & Drift
+// Firewall IPS (TTL, Direction, Dry-Run, Audit), Whitelist, SIEM, Drift & Feedback
 // ============================================================
 app.get('/api/auth/token', (_req: Request, res: Response) => {
   res.json({ token: engine.authToken });
@@ -607,17 +728,24 @@ app.get('/api/auth/token', (_req: Request, res: Response) => {
 
 app.get(['/api/firewall/rules', '/firewall/rules'], (_req: Request, res: Response) => {
   const rules = Array.from(engine.firewallRules.values());
-  res.json({ count: rules.length, rules });
+  res.json({ count: rules.length, dry_run_mode: engine.settings.dry_run_mode, rules });
+});
+
+app.get('/api/firewall/audit', (_req: Request, res: Response) => {
+  res.json({ count: engine.firewallAudit.length, audit: engine.firewallAudit.slice(0, 60) });
 });
 
 app.post(['/api/firewall/block', '/firewall/block'], (req: Request, res: Response) => {
   if (!requireAuth(req, res)) return;
   try {
+    const dirRaw = String(req.body?.direction || engine.settings.default_block_direction || 'in').toLowerCase();
+    const direction = (['in', 'out', 'both'].includes(dirRaw) ? dirRaw : 'in') as 'in' | 'out' | 'both';
     const rule = engine.blockIp(
       String(req.body?.ip || ''),
       String(req.body?.reason || 'Manual SOC Block'),
-      String(req.body?.direction || 'in'),
-      Number(req.body?.ttl_seconds || 3600)
+      direction,
+      Number(req.body?.ttl_seconds || engine.settings.default_ttl_seconds || 3600),
+      req.body?.dry_run !== undefined ? Boolean(req.body.dry_run) : undefined
     );
     res.json(rule);
   } catch (err) {
@@ -666,6 +794,7 @@ app.post(['/api/whitelist/add', '/whitelist/add'], (req: Request, res: Response)
     const ip = validateIpAddress(String(req.body?.ip || ''));
     engine.whitelist.add(ip);
     engine.firewallRules.delete(ip);
+    engine.persistWhitelist();
     res.json({ status: 'whitelisted', ip, ips: Array.from(engine.whitelist) });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
@@ -676,16 +805,23 @@ app.post(['/api/whitelist/remove', '/whitelist/remove'], (req: Request, res: Res
   if (!requireAuth(req, res)) return;
   const ip = String(req.body?.ip || '').trim();
   engine.whitelist.delete(ip);
+  engine.persistWhitelist();
   res.json({ status: 'removed', ip, ips: Array.from(engine.whitelist) });
 });
 
 app.get(['/api/settings', '/settings'], (_req: Request, res: Response) => {
-  res.json(engine.settings);
+  res.json({
+    ...engine.settings,
+    active_model: engine.activeModel,
+  });
 });
 
 app.post(['/api/settings', '/settings'], (req: Request, res: Response) => {
   if (!requireAuth(req, res)) return;
   const body = req.body || {};
+  if (body.active_model && ['ensemble', 'xgboost', 'random_forest', 'extra_trees'].includes(String(body.active_model))) {
+    engine.activeModel = String(body.active_model) as ActiveModelSelection;
+  }
   engine.settings = {
     ...engine.settings,
     ...(body.webhook_url !== undefined ? { webhook_url: String(body.webhook_url) } : {}),
@@ -694,10 +830,24 @@ app.post(['/api/settings', '/settings'], (req: Request, res: Response) => {
     ...(body.auto_block_threshold !== undefined
       ? { auto_block_threshold: Math.max(0.5, Math.min(1, Number(body.auto_block_threshold))) }
       : {}),
+    ...(body.confidence_threshold !== undefined
+      ? { confidence_threshold: Math.max(0.5, Math.min(0.99, Number(body.confidence_threshold))) }
+      : {}),
+    ...(body.default_ttl_seconds !== undefined
+      ? { default_ttl_seconds: Math.max(60, Math.min(86400 * 7, Number(body.default_ttl_seconds))) }
+      : {}),
+    ...(body.default_block_direction !== undefined && ['in', 'out', 'both'].includes(String(body.default_block_direction))
+      ? { default_block_direction: String(body.default_block_direction) as 'in' | 'out' | 'both' }
+      : {}),
+    ...(body.dry_run_mode !== undefined ? { dry_run_mode: Boolean(body.dry_run_mode) } : {}),
     ...(body.poll_rate_ms !== undefined ? { poll_rate_ms: Number(body.poll_rate_ms) } : {}),
     ...(body.capture_interface !== undefined ? { capture_interface: String(body.capture_interface) } : {}),
   };
-  res.json(engine.settings);
+  engine.persistSettings();
+  res.json({
+    ...engine.settings,
+    active_model: engine.activeModel,
+  });
 });
 
 app.post(['/api/settings/test-webhook', '/settings/test-webhook'], async (req: Request, res: Response) => {
@@ -712,8 +862,8 @@ app.post(['/api/settings/test-webhook', '/settings/test-webhook'], async (req: R
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          content: '[AEGIS-NIDS] Test Alert Ping — SIEM webhook integration verified.',
-          text: '[AEGIS-NIDS] Test Alert Ping — SIEM webhook integration verified.',
+          content: '[AEGIS-NIDS v2] Test Alert Ping — SIEM webhook integration verified.',
+          text: '[AEGIS-NIDS v2] Test Alert Ping — SIEM webhook integration verified.',
         }),
         signal: AbortSignal.timeout(4000),
       });
@@ -736,18 +886,18 @@ app.post(['/api/settings/test-webhook', '/settings/test-webhook'], async (req: R
   res.json(out);
 });
 
-app.get('/api/rules/suricata', (_req: Request, res: Response) => {
-  res.type('text/plain; charset=utf-8').send(exportSuricataRules());
+app.get('/api/drift/status', (_req: Request, res: Response) => {
+  res.json(engine.driftMonitor.getStatus(engine.totalPackets));
 });
 
-app.get('/api/drift/status', (_req: Request, res: Response) => {
+app.get('/api/feedback', (_req: Request, res: Response) => {
+  const tp = engine.feedbackLog.filter((f) => f.analyst_verdict === 'TRUE_POSITIVE').length;
+  const fp = engine.feedbackLog.filter((f) => f.analyst_verdict === 'FALSE_POSITIVE').length;
   res.json({
-    ready: true,
-    psi_score: 0.042,
-    status: 'STABLE',
-    baseline_samples: 4000,
-    window_samples: engine.totalPackets,
-    drift_detected: false,
+    count: engine.feedbackLog.length,
+    true_positives: tp,
+    false_positives: fp,
+    entries: engine.feedbackLog.slice(0, 50),
   });
 });
 
@@ -758,17 +908,14 @@ app.post('/api/feedback', (req: Request, res: Response) => {
     res.status(400).json({ error: "analyst_verdict must be 'TRUE_POSITIVE' or 'FALSE_POSITIVE'." });
     return;
   }
-  const entry = {
-    id: `fb-${Date.now()}`,
-    timestamp: new Date().toISOString(),
+  const entry = engine.recordFeedback({
     case_id: String(req.body?.case_id || 'manual'),
     src_ip: String(req.body?.src_ip || ''),
     dst_port: Number(req.body?.dst_port || 0),
     predicted_label: String(req.body?.predicted_label || 'ATTACK'),
-    analyst_verdict: verdict,
+    analyst_verdict: verdict as 'TRUE_POSITIVE' | 'FALSE_POSITIVE',
     notes: String(req.body?.notes || ''),
-  };
-  engine.feedbackLog.unshift(entry);
+  });
   res.json(entry);
 });
 
@@ -776,17 +923,17 @@ app.post('/api/feedback', (req: Request, res: Response) => {
 app.use(express.static(FRONTEND_DIR, { etag: false, maxAge: 0 }));
 app.use('/results', express.static(path.join(BASE_DIR, 'results')));
 
-// Fallback 404 for unknown API paths
 app.use((req: Request, res: Response) => {
   res.status(404).json({ error: `Endpoint '${req.path}' not found.` });
 });
 
 app.listen(PORT, HOST, () => {
   console.log(`========================================================================`);
-  console.log(`   [AEGIS-NIDS] ENTERPRISE DASHBOARD & API ONLINE`);
+  console.log(`   [AEGIS-NIDS v2] HYBRID ENTERPRISE DASHBOARD & API ONLINE`);
   console.log(`========================================================================`);
   console.log(`  * Listening Address  : http://${HOST}:${PORT}`);
-  console.log(`  * Active ML Engine   : ${MODEL_CATALOG[engine.activeModel].name}`);
-  console.log(`  * Telemetry Mode     : ${engine.captureMode}`);
+  console.log(`  * Active ML Engine   : ${engine.getActiveModelLabel()}`);
+  console.log(`  * Hybrid Layers      : L1 Suricata/Tree Rules | L2 Calibrated Ensemble | L3 GMM-EM`);
+  console.log(`  * Manifest Verified  : ${engine.manifest.verified_count}/${engine.manifest.total_count} model artifacts`);
   console.log(`========================================================================`);
 });

@@ -281,6 +281,55 @@
         </div>
       </section>
 
+      <!-- v2 3-Layer Hybrid Fusion & Drift Telemetry Strip -->
+      <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs font-mono-code">
+        <div class="bg-white px-3.5 py-2.5 rounded-xl border border-border-default shadow-xs flex items-center justify-between">
+          <div>
+            <div class="text-[10px] uppercase text-text-muted font-semibold">L1 Tree Rules</div>
+            <div id="hybrid-l1-hits" class="text-sm font-bold text-primary-container mt-0.5">0 hits</div>
+          </div>
+          <span class="material-symbols-outlined text-primary-container text-base">rule</span>
+        </div>
+        <div class="bg-white px-3.5 py-2.5 rounded-xl border border-border-default shadow-xs flex items-center justify-between">
+          <div>
+            <div class="text-[10px] uppercase text-text-muted font-semibold">L3 Zero-Day GMM</div>
+            <div id="hybrid-l3-hits" class="text-sm font-bold text-amber-600 mt-0.5">0 flagged</div>
+          </div>
+          <span class="material-symbols-outlined text-amber-600 text-base">radar</span>
+        </div>
+        <div class="bg-white px-3.5 py-2.5 rounded-xl border border-border-default shadow-xs flex items-center justify-between cursor-pointer hover:border-primary-container transition-colors" onclick="navigate('threat-dossier')">
+          <div>
+            <div class="text-[10px] uppercase text-text-muted font-semibold">Grouped Incidents</div>
+            <div id="hybrid-incidents-count" class="text-sm font-bold text-status-critical mt-0.5">0 active</div>
+          </div>
+          <span class="material-symbols-outlined text-status-critical text-base">workspaces</span>
+        </div>
+        <div class="bg-white px-3.5 py-2.5 rounded-xl border border-border-default shadow-xs flex items-center justify-between cursor-pointer hover:border-primary-container transition-colors" onclick="navigate('siem-settings')">
+          <div>
+            <div class="text-[10px] uppercase text-text-muted font-semibold">Active IPS Rules</div>
+            <div id="hybrid-fw-count" class="text-sm font-bold text-text-main mt-0.5">0 blocked</div>
+          </div>
+          <span class="material-symbols-outlined text-text-muted text-base">gpp_good</span>
+        </div>
+        <div class="bg-white px-3.5 py-2.5 rounded-xl border border-border-default shadow-xs flex items-center justify-between cursor-pointer hover:border-primary-container transition-colors" onclick="navigate('siem-settings')">
+          <div>
+            <div class="text-[10px] uppercase text-text-muted font-semibold">Decision Cutoff</div>
+            <div class="flex items-center gap-1.5 mt-0.5">
+              <span id="hybrid-threshold-val" class="text-sm font-bold text-text-main">50%</span>
+              <span id="hybrid-dryrun-badge" class="hidden px-1 py-0.2 rounded bg-amber-100 text-amber-700 text-[9px] font-bold">DRY-RUN</span>
+            </div>
+          </div>
+          <span class="material-symbols-outlined text-text-muted text-base">tune</span>
+        </div>
+        <div class="bg-white px-3.5 py-2.5 rounded-xl border border-border-default shadow-xs flex items-center justify-between cursor-pointer hover:border-primary-container transition-colors" onclick="navigate('ml-explainability-hub')">
+          <div>
+            <div class="text-[10px] uppercase text-text-muted font-semibold">Live Drift (PSI)</div>
+            <div id="hybrid-drift-badge" class="text-sm font-bold text-status-benign mt-0.5">0.025 STABLE</div>
+          </div>
+          <span class="material-symbols-outlined text-status-benign text-base">monitoring</span>
+        </div>
+      </section>
+
       <!-- Dynamic Threat Status Banner -->
       <section id="threat-banner" class="w-full bg-status-benign-bg border border-status-benign-border p-4 rounded-xl flex items-center justify-between gap-4 transition-all duration-300">
         <div class="flex items-center gap-3">
@@ -290,10 +339,16 @@
             <span id="threat-banner-desc" class="text-xs text-text-muted font-mono-code">All ingress flows comply with enterprise statistical profiles. Monitoring active interfaces.</span>
           </div>
         </div>
-        <button onclick="navigate('attack-simulation-lab')" class="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-border-default hover:bg-bg-muted transition-colors">
-          <span>Sandbox Replay</span>
-          <span class="material-symbols-outlined text-sm">arrow_forward</span>
-        </button>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="threat-banner-inspect-btn" onclick="populateAndOpenFlowInspectorModal()" class="hidden items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-status-critical text-white hover:bg-red-700 transition-colors">
+            <span class="material-symbols-outlined text-sm">policy</span>
+            <span>Inspect Threat</span>
+          </button>
+          <button onclick="navigate('attack-simulation-lab')" class="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-border-default hover:bg-bg-muted transition-colors">
+            <span>Sandbox Replay</span>
+            <span class="material-symbols-outlined text-sm">arrow_forward</span>
+          </button>
+        </div>
       </section>
 
       <!-- Live Stream Charts Grid (70% Area, 30% Donut) -->
@@ -346,6 +401,7 @@
                 <option value="ALL">All Protocols</option>
                 <option value="TCP">TCP</option>
                 <option value="UDP">UDP</option>
+                <option value="ICMP">ICMP</option>
               </select>
             </div>
           </div>
@@ -396,27 +452,34 @@
               <span class="text-text-muted">Confidence:</span>
               <span id="drawer-conf" class="font-bold text-status-benign">99.8%</span>
             </div>
+            <div class="flex justify-between p-2 rounded bg-bg-muted">
+              <span class="text-text-muted">Layer / MITRE:</span>
+              <span id="drawer-layer-mitre" class="font-bold text-primary-container">L2 ML • Benign</span>
+            </div>
           </div>
 
           <div class="flex flex-col gap-2">
-            <span class="text-xs font-semibold text-text-muted uppercase">Top Contributing Features</span>
-            <div class="space-y-1.5 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-text-muted uppercase">Per-Flow SHAP Attributions</span>
+              <span class="text-[10px] font-mono-code text-text-muted">Signed Impact</span>
+            </div>
+            <div id="drawer-shap-bars" class="space-y-1.5 text-xs">
               <div>
                 <div class="flex justify-between text-[11px] font-mono-code mb-0.5">
                   <span>Bwd Packet Length Std</span>
-                  <span class="font-bold text-status-critical">+0.42</span>
+                  <span class="font-bold text-status-benign">-0.08</span>
                 </div>
                 <div class="w-full bg-bg-muted h-1.5 rounded-full overflow-hidden">
-                  <div class="bg-status-critical h-full rounded-full" style="width: 84%"></div>
+                  <div class="bg-status-benign h-full rounded-full" style="width: 22%"></div>
                 </div>
               </div>
               <div>
                 <div class="flex justify-between text-[11px] font-mono-code mb-0.5">
-                  <span>Flow IAT Min</span>
-                  <span class="font-bold text-status-critical">+0.31</span>
+                  <span>Flow IAT Mean</span>
+                  <span class="font-bold text-status-benign">-0.05</span>
                 </div>
                 <div class="w-full bg-bg-muted h-1.5 rounded-full overflow-hidden">
-                  <div class="bg-status-critical h-full rounded-full" style="width: 62%"></div>
+                  <div class="bg-status-benign h-full rounded-full" style="width: 15%"></div>
                 </div>
               </div>
             </div>
@@ -478,39 +541,55 @@
 
       <!-- Filters Row -->
       <div class="bg-white p-4 rounded-xl shadow-sm border border-border-default flex flex-col gap-3">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <!-- Severity Filter Buttons -->
-          <div class="flex items-center gap-1.5 flex-wrap" id="dossier-severity-btns">
-            <button onclick="filterDossierSeverity('ALL', this)" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary-container text-white shadow-sm">All</button>
-            <button onclick="filterDossierSeverity('CRITICAL', this)" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-status-critical-bg text-status-critical hover:bg-red-100">Critical</button>
-            <button onclick="filterDossierSeverity('HIGH', this)" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-status-warning-bg text-status-warning hover:bg-amber-100">High</button>
-            <button onclick="filterDossierSeverity('MEDIUM', this)" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-status-info-bg text-status-info hover:bg-sky-100">Medium</button>
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div class="flex items-center gap-3 flex-wrap">
+            <!-- View Mode Toggle: Grouped Incidents vs Raw Alert Stream -->
+            <div class="inline-flex rounded-lg bg-bg-muted p-0.5 border border-border-default">
+              <button id="dossier-mode-incidents" onclick="setDossierMode('incidents')" type="button" class="px-3 py-1 rounded-md text-xs font-bold bg-primary-container text-white shadow-xs transition-all">
+                Grouped Incidents (<span id="dossier-incidents-count">0</span>)
+              </button>
+              <button id="dossier-mode-alerts" onclick="setDossierMode('alerts')" type="button" class="px-3 py-1 rounded-md text-xs font-bold text-text-muted hover:text-text-main transition-all">
+                Raw Alert Stream (<span id="dossier-alerts-count">0</span>)
+              </button>
+            </div>
+
+            <!-- Severity Filter Buttons -->
+            <div class="flex items-center gap-1.5 flex-wrap" id="dossier-severity-btns">
+              <button onclick="filterDossierSeverity('ALL', this)" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary-container text-white shadow-sm">All</button>
+              <button onclick="filterDossierSeverity('CRITICAL', this)" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-status-critical-bg text-status-critical hover:bg-red-100">Critical</button>
+              <button onclick="filterDossierSeverity('HIGH', this)" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-status-warning-bg text-status-warning hover:bg-amber-100">High</button>
+              <button onclick="filterDossierSeverity('MEDIUM', this)" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-status-info-bg text-status-info hover:bg-sky-100">Medium</button>
+            </div>
           </div>
           <!-- Search Input -->
           <div class="flex items-center gap-2">
-            <input type="text" id="dossier-search" placeholder="Search IP, Model, or Attack..." class="px-3 py-1.5 rounded-lg bg-bg-muted border border-border-default text-xs outline-none w-56" oninput="filterDossierTable()"/>
+            <input type="text" id="dossier-search" placeholder="Search IP, MITRE, Layer, or Attack..." class="px-3 py-1.5 rounded-lg bg-bg-muted border border-border-default text-xs outline-none w-60" oninput="filterDossierTable()"/>
+            <button onclick="loadDossierAlerts()" type="button" class="px-2.5 py-1.5 rounded-lg bg-bg-muted hover:bg-surface-container border border-border-default text-xs font-semibold text-text-main flex items-center gap-1">
+              <span class="material-symbols-outlined text-sm">refresh</span>
+              <span>Sync</span>
+            </button>
           </div>
         </div>
       </div>
 
-      <!-- Dossier Alerts Table -->
+      <!-- Dossier Alerts / Incidents Table -->
       <div class="bg-white rounded-xl shadow-sm border border-border-default overflow-hidden flex flex-col">
-        <div class="overflow-x-auto max-h-[480px]">
+        <div class="overflow-x-auto max-h-[500px]">
           <table class="w-full text-left border-collapse text-xs">
-            <thead class="bg-bg-muted text-text-muted font-semibold uppercase sticky top-0">
+            <thead id="dossier-table-head" class="bg-bg-muted text-text-muted font-semibold uppercase sticky top-0">
               <tr>
-                <th class="p-3">Timestamp</th>
+                <th class="p-3">Incident / Timeline</th>
                 <th class="p-3">Source IP</th>
                 <th class="p-3">Target IP</th>
-                <th class="p-3">Protocol / Port</th>
-                <th class="p-3">Classification</th>
-                <th class="p-3">Model</th>
+                <th class="p-3">Attack &amp; MITRE</th>
+                <th class="p-3">Layer / Verdict</th>
+                <th class="p-3">Severity</th>
                 <th class="p-3">Confidence</th>
                 <th class="p-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody id="dossier-table-body" class="divide-y divide-border-default font-mono-code">
-              <!-- Dynamically populated from backend /alerts -->
+              <!-- Dynamically populated from backend /api/incidents & /alerts -->
             </tbody>
           </table>
         </div>
@@ -534,7 +613,7 @@
         <div class="flex items-center gap-3">
           <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-container-low font-mono-code text-xs">
             <span class="w-2.5 h-2.5 rounded-full bg-status-benign animate-pulse"></span>
-            <span class="text-text-main font-semibold">http://localhost:8000/simulate</span>
+            <span id="sim-endpoint-label" class="text-text-main font-semibold">/simulate</span>
           </div>
         </div>
       </div>
@@ -547,24 +626,24 @@
           <!-- Vector Preset Cards -->
           <div class="bg-white p-5 rounded-xl shadow-sm border border-border-default space-y-3">
             <div class="flex items-center justify-between">
-              <h2 class="text-sm font-bold text-text-main uppercase">01. Select Attack Vector Preset</h2>
-              <span class="text-xs text-text-muted font-mono-code">CICIDS2017 Baselines</span>
+              <h2 class="text-sm font-bold text-text-main uppercase">01. Select Attack Vector Preset (L1 / L2 / L3)</h2>
+              <span class="text-xs text-text-muted font-mono-code">6 Scenarios • MITRE Mapped</span>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="preset-container">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" id="preset-container">
               
               <!-- Preset 1: Portscan -->
               <div onclick="selectPreset('portscan', this)" class="preset-card p-3 rounded-lg border-2 border-primary-container bg-brand-light cursor-pointer transition-all flex flex-col justify-between gap-2 shadow-sm">
                 <div class="flex items-center justify-between">
                   <span class="material-symbols-outlined text-primary-container text-base">radar</span>
-                  <span class="px-2 py-0.5 rounded bg-primary-container text-white text-[10px] font-bold">SYN Burst</span>
+                  <span class="px-2 py-0.5 rounded bg-primary-container text-white text-[10px] font-bold">T1046</span>
                 </div>
                 <div>
                   <p class="text-xs font-bold text-text-main">Portscan (SYN Sweep)</p>
-                  <p class="text-[11px] text-text-muted mt-0.5">Rapid half-open TCP probes scanning port ranges 20-1024.</p>
+                  <p class="text-[11px] text-text-muted mt-0.5">Rapid half-open TCP probes scanning ports 20-8080.</p>
                 </div>
                 <div class="flex justify-between text-[10px] font-mono-code text-text-muted pt-1 border-t border-border-default/40">
-                  <span>Vector: Infiltration</span>
-                  <span class="text-primary-container font-semibold">CICIDS2017</span>
+                  <span>Layer: L1 + L2</span>
+                  <span class="text-primary-container font-semibold">Recon</span>
                 </div>
               </div>
 
@@ -572,14 +651,14 @@
               <div onclick="selectPreset('dos', this)" class="preset-card p-3 rounded-lg border border-border-default bg-white hover:bg-bg-muted cursor-pointer transition-all flex flex-col justify-between gap-2 shadow-sm">
                 <div class="flex items-center justify-between">
                   <span class="material-symbols-outlined text-status-critical text-base">flood</span>
-                  <span class="px-2 py-0.5 rounded bg-status-critical-bg text-status-critical text-[10px] font-bold">Volumetric</span>
+                  <span class="px-2 py-0.5 rounded bg-status-critical-bg text-status-critical text-[10px] font-bold">T1499</span>
                 </div>
                 <div>
-                  <p class="text-xs font-bold text-text-main">DoS / Slowloris HTTP Flood</p>
-                  <p class="text-[11px] text-text-muted mt-0.5">Asymmetric request bursts overwhelming connection pools.</p>
+                  <p class="text-xs font-bold text-text-main">DoS / SYN HTTP Flood</p>
+                  <p class="text-[11px] text-text-muted mt-0.5">Volumetric SYN/HTTP flood bursts saturating targets.</p>
                 </div>
                 <div class="flex justify-between text-[10px] font-mono-code text-text-muted pt-1 border-t border-border-default/40">
-                  <span>Vector: Denial of Service</span>
+                  <span>Layer: L1 + L2</span>
                   <span class="text-status-critical font-semibold">High Volume</span>
                 </div>
               </div>
@@ -588,30 +667,62 @@
               <div onclick="selectPreset('bruteforce', this)" class="preset-card p-3 rounded-lg border border-border-default bg-white hover:bg-bg-muted cursor-pointer transition-all flex flex-col justify-between gap-2 shadow-sm">
                 <div class="flex items-center justify-between">
                   <span class="material-symbols-outlined text-status-warning text-base">key</span>
-                  <span class="px-2 py-0.5 rounded bg-status-warning-bg text-status-warning text-[10px] font-bold">Credential Stuff</span>
+                  <span class="px-2 py-0.5 rounded bg-status-warning-bg text-status-warning text-[10px] font-bold">T1110</span>
                 </div>
                 <div>
-                  <p class="text-xs font-bold text-text-main">SSH / FTP Dictionary Brute Force</p>
-                  <p class="text-[11px] text-text-muted mt-0.5">Sequential authentication failures on ports 21 and 22.</p>
+                  <p class="text-xs font-bold text-text-main">SSH / FTP Brute Force</p>
+                  <p class="text-[11px] text-text-muted mt-0.5">Sequential auth stuffing bursts on ports 21 and 22.</p>
                 </div>
                 <div class="flex justify-between text-[10px] font-mono-code text-text-muted pt-1 border-t border-border-default/40">
-                  <span>Vector: Unauthorized Access</span>
+                  <span>Layer: L1 + L2</span>
                   <span class="text-status-warning font-semibold">Auth Burst</span>
                 </div>
               </div>
 
-              <!-- Preset 4: Benign Traffic -->
+              <!-- Preset 4: Ping of Death / Malformed ICMP -->
+              <div onclick="selectPreset('pingofdeath', this)" class="preset-card p-3 rounded-lg border border-border-default bg-white hover:bg-bg-muted cursor-pointer transition-all flex flex-col justify-between gap-2 shadow-sm">
+                <div class="flex items-center justify-between">
+                  <span class="material-symbols-outlined text-rose-600 text-base">bolt</span>
+                  <span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 text-[10px] font-bold">AEGIS-R005</span>
+                </div>
+                <div>
+                  <p class="text-xs font-bold text-text-main">Ping of Death (ICMP)</p>
+                  <p class="text-[11px] text-text-muted mt-0.5">Malformed oversized ICMP payload fragments (&gt;1480B).</p>
+                </div>
+                <div class="flex justify-between text-[10px] font-mono-code text-text-muted pt-1 border-t border-border-default/40">
+                  <span>Layer: L1 Rule</span>
+                  <span class="text-rose-600 font-semibold">Malformed</span>
+                </div>
+              </div>
+
+              <!-- Preset 5: Zero-Day Behavioral Anomaly (L3 GMM-EM) -->
+              <div onclick="selectPreset('zeroday', this)" class="preset-card p-3 rounded-lg border border-border-default bg-white hover:bg-bg-muted cursor-pointer transition-all flex flex-col justify-between gap-2 shadow-sm">
+                <div class="flex items-center justify-between">
+                  <span class="material-symbols-outlined text-purple-600 text-base">blur_on</span>
+                  <span class="px-2 py-0.5 rounded bg-purple-50 text-purple-700 text-[10px] font-bold">L3 GMM-EM</span>
+                </div>
+                <div>
+                  <p class="text-xs font-bold text-text-main">Zero-Day C2 Anomaly</p>
+                  <p class="text-[11px] text-text-muted mt-0.5">Novel low-rate beaconing evading supervised signatures.</p>
+                </div>
+                <div class="flex justify-between text-[10px] font-mono-code text-text-muted pt-1 border-t border-border-default/40">
+                  <span>Layer: L3 Unsup.</span>
+                  <span class="text-purple-700 font-semibold">T1071</span>
+                </div>
+              </div>
+
+              <!-- Preset 6: Benign Traffic -->
               <div onclick="selectPreset('benign', this)" class="preset-card p-3 rounded-lg border border-border-default bg-white hover:bg-bg-muted cursor-pointer transition-all flex flex-col justify-between gap-2 shadow-sm">
                 <div class="flex items-center justify-between">
                   <span class="material-symbols-outlined text-status-benign text-base">verified_user</span>
-                  <span class="px-2 py-0.5 rounded bg-status-benign-bg text-status-benign text-[10px] font-bold">Standard</span>
+                  <span class="px-2 py-0.5 rounded bg-status-benign-bg text-status-benign text-[10px] font-bold">Baseline</span>
                 </div>
                 <div>
-                  <p class="text-xs font-bold text-text-main">Benign HTTP / HTTPS Mixed Flow</p>
-                  <p class="text-[11px] text-text-muted mt-0.5">Simulated real-world corporate web traffic and DNS lookups.</p>
+                  <p class="text-xs font-bold text-text-main">Benign Mixed Traffic</p>
+                  <p class="text-[11px] text-text-muted mt-0.5">Normal corporate HTTPS web sessions and DNS lookups.</p>
                 </div>
                 <div class="flex justify-between text-[10px] font-mono-code text-text-muted pt-1 border-t border-border-default/40">
-                  <span>Vector: Normal Profile</span>
+                  <span>Vector: Normal</span>
                   <span class="text-status-benign font-semibold">Zero Anomaly</span>
                 </div>
               </div>
@@ -626,7 +737,7 @@
             <div>
               <div class="flex justify-between text-xs font-mono-code mb-1">
                 <span>Burst Size: <span id="flow-display" class="font-bold text-primary-container">25 flows</span></span>
-                <span class="text-text-muted">Max: 500 flows</span>
+                <span class="text-text-muted">Max: 250 flows</span>
               </div>
               <input type="range" id="flow-slider" min="5" max="250" value="25" class="w-full h-1.5 bg-bg-muted rounded-lg appearance-none cursor-pointer accent-primary-container" oninput="document.getElementById('flow-display').innerText = this.value + ' flows'"/>
             </div>
@@ -649,8 +760,63 @@
               </button>
               <button onclick="executePcapReplay()" class="py-2.5 px-4 rounded-lg bg-bg-muted hover:bg-surface-container text-text-main text-xs font-bold flex items-center justify-center gap-2 transition-all">
                 <span class="material-symbols-outlined text-sm">history</span>
-                <span>Replay CICIDS2017 PCAP</span>
+                <span>Replay CICIDS2017 Mixed</span>
               </button>
+            </div>
+          </div>
+
+          <!-- 03. Adversarial Evasion Robustness Check (read.md Phase D.5) -->
+          <div class="bg-white p-5 rounded-xl shadow-sm border border-border-default space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-sm font-bold text-text-main uppercase">03. Adversarial Robustness Perturbation Check</h2>
+                <p class="text-[11px] text-text-muted">Inject timing jitter &amp; payload padding to measure evasion drop (Supervised-Only vs Hybrid v2).</p>
+              </div>
+              <span class="px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-mono-code font-bold">Phase D.5</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs font-mono-code">
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span>IAT Timing Jitter:</span>
+                  <span id="adv-jitter-val" class="font-bold text-primary-container">30%</span>
+                </div>
+                <input type="range" id="adv-jitter-slider" min="0" max="90" value="30" class="w-full h-1.5 bg-bg-muted rounded-lg appearance-none cursor-pointer accent-primary-container" oninput="document.getElementById('adv-jitter-val').innerText = this.value + '%'"/>
+              </div>
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span>Packet Padding Noise:</span>
+                  <span id="adv-padding-val" class="font-bold text-primary-container">25%</span>
+                </div>
+                <input type="range" id="adv-padding-slider" min="0" max="90" value="25" class="w-full h-1.5 bg-bg-muted rounded-lg appearance-none cursor-pointer accent-primary-container" oninput="document.getElementById('adv-padding-val').innerText = this.value + '%'"/>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-3 flex-wrap">
+              <button id="adv-run-btn" onclick="runAdversarialEvaluation()" type="button" class="px-4 py-2 rounded-lg bg-primary-container hover:bg-brand-hover text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors">
+                <span class="material-symbols-outlined text-sm">security_update_warning</span>
+                <span>Run Adversarial Perturbation Test</span>
+              </button>
+              <span id="adv-status-summary" class="text-xs font-mono-code text-text-muted">Click to benchmark evasion resistance</span>
+            </div>
+
+            <div id="adv-results-grid" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-2 text-center font-mono-code text-xs pt-2 border-t border-border-default">
+              <div class="p-2.5 rounded-lg bg-bg-muted">
+                <div class="text-[10px] text-text-muted uppercase">Hybrid Clean</div>
+                <div id="adv-hyb-clean" class="font-bold text-status-benign text-sm mt-0.5">-</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-bg-muted">
+                <div class="text-[10px] text-text-muted uppercase">Hybrid Perturbed</div>
+                <div id="adv-hyb-pert" class="font-bold text-primary-container text-sm mt-0.5">-</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-bg-muted">
+                <div class="text-[10px] text-text-muted uppercase">Hybrid Evasion Drop</div>
+                <div id="adv-hyb-drop" class="font-bold text-status-warning text-sm mt-0.5">-</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-bg-muted">
+                <div class="text-[10px] text-text-muted uppercase">Supervised-Only Drop</div>
+                <div id="adv-sup-drop" class="font-bold text-status-critical text-sm mt-0.5">-</div>
+              </div>
             </div>
           </div>
         </section>
@@ -669,9 +835,9 @@
               <button onclick="clearConsoleLogs()" class="text-text-muted hover:text-white transition-colors">Clear</button>
             </div>
           </div>
-          <div id="sim-console" class="p-4 font-mono-code text-[11px] leading-relaxed text-slate-300 h-[480px] overflow-y-auto space-y-2">
-            <div class="text-slate-500"># System initialized. Ready to accept synthetic bursts via REST API.</div>
-            <div class="text-status-benign">POST http://localhost:8000/simulate - Endpoint Online</div>
+          <div id="sim-console" class="p-4 font-mono-code text-[11px] leading-relaxed text-slate-300 h-[560px] overflow-y-auto space-y-2">
+            <div class="text-slate-500"># AEGIS-NIDS v2 3-Layer Hybrid Engine ready (L1 Rules + L2 Ensemble + L3 GMM-EM).</div>
+            <div id="sim-console-online-line" class="text-status-benign">POST /simulate - Endpoint Online</div>
           </div>
         </section>
 
@@ -746,10 +912,10 @@
           </div>
           <div>
             <div class="flex items-center gap-2">
-              <h3 class="text-sm font-bold text-text-main" id="xai-profile-title">Ensemble Consensus Engine (XGB + RF + Ada)</h3>
+              <h3 class="text-sm font-bold text-text-main" id="xai-profile-title">Ensemble Consensus Engine (XGB + RF + Extra Trees)</h3>
               <span id="xai-profile-badge" class="px-2 py-0.5 rounded text-[10px] font-bold bg-primary-container text-white">ALL MODELS ACTIVE</span>
             </div>
-            <p class="text-xs text-text-muted mt-0.5" id="xai-profile-desc">Soft probability weighted consensus (45% XGBoost + 35% Random Forest + 20% AdaBoost) trained on CICIDS2017 benchmark dataset.</p>
+            <p class="text-xs text-text-muted mt-0.5" id="xai-profile-desc">Calibrated soft-voting ensemble (45% XGBoost + 30% Random Forest + 25% Extra Trees) fused with L1 Rules &amp; L3 GMM-EM.</p>
           </div>
         </div>
 
@@ -848,7 +1014,7 @@
                 </div>
               </div>
               <div class="flex items-center gap-2 font-mono-code text-xs">
-                <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">w=0.35</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">w=0.30</span>
                 <span class="font-bold text-text-main">99.49%</span>
               </div>
             </div>
@@ -959,7 +1125,7 @@
               <span id="prob-xgb" class="font-bold text-status-critical">99.8%</span>
             </div>
             <div class="p-2 rounded bg-white/80">
-              <span class="block text-[10px] text-text-muted font-semibold">RandForest (35%)</span>
+              <span class="block text-[10px] text-text-muted font-semibold">RandForest (30%)</span>
               <span id="prob-rf" class="font-bold text-status-critical">99.4%</span>
             </div>
             <div class="p-2 rounded bg-white/80">
@@ -967,8 +1133,71 @@
               <span id="prob-ada" class="font-bold text-status-warning">94.1%</span>
             </div>
           </div>
+          <div class="p-2.5 rounded-lg bg-white/80 border border-border-default/50 flex items-center justify-between text-xs font-mono-code">
+            <span class="text-text-muted font-semibold">Layer 3 Unsupervised GMM-EM Anomaly:</span>
+            <span id="whatif-l3-score" class="font-bold text-purple-700">12.4% (Normal)</span>
+          </div>
         </div>
 
+      </div>
+
+      <!-- v2 Layer 1 Extracted Decision-Tree / Suricata Rules & Live Feature Drift (PSI) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Extracted Rules Viewer (7 cols) -->
+        <div class="lg:col-span-7 bg-white p-5 rounded-xl shadow-sm border border-border-default flex flex-col gap-3">
+          <div class="flex items-center justify-between border-b border-border-default pb-3 flex-wrap gap-2">
+            <div>
+              <div class="flex items-center gap-1.5 text-primary-container text-xs font-bold uppercase">
+                <span class="material-symbols-outlined text-sm">rule_folder</span>
+                <span>Layer 1 Extracted Decision-Tree &amp; Suricata Rules</span>
+              </div>
+              <p class="text-xs text-text-muted mt-0.5">Interpretable IF/THEN tree paths distilled from the ensemble, exportable as Suricata `.rules`.</p>
+            </div>
+            <a href="/api/rules/suricata" download="aegis_extracted.rules" class="px-3 py-1.5 rounded-lg bg-primary-container hover:bg-brand-hover text-white text-xs font-bold flex items-center gap-1 shadow-xs transition-colors">
+              <span class="material-symbols-outlined text-sm">download</span>
+              <span>Export Suricata .rules</span>
+            </a>
+          </div>
+          <div id="xai-rules-list" class="space-y-2.5 text-xs font-mono-code max-h-[340px] overflow-y-auto">
+            <div class="text-text-muted italic">Loading extracted rules...</div>
+          </div>
+        </div>
+
+        <!-- Live Feature Drift Monitor (PSI) (5 cols) -->
+        <div class="lg:col-span-5 bg-white p-5 rounded-xl shadow-sm border border-border-default flex flex-col gap-3">
+          <div class="flex items-center justify-between border-b border-border-default pb-3">
+            <div>
+              <div class="flex items-center gap-1.5 text-primary-container text-xs font-bold uppercase">
+                <span class="material-symbols-outlined text-sm">monitoring</span>
+                <span>Live Concept &amp; Feature Drift (PSI)</span>
+              </div>
+              <p class="text-xs text-text-muted mt-0.5">Population Stability Index comparing live window vs CICIDS2017 baseline.</p>
+            </div>
+            <span id="xai-drift-status-pill" class="px-2 py-0.5 rounded bg-status-benign-bg text-status-benign text-[10px] font-bold font-mono-code">STABLE</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 text-center font-mono-code text-xs">
+            <div class="p-2 rounded-lg bg-bg-muted">
+              <div class="text-[10px] text-text-muted">Mean PSI</div>
+              <div id="xai-drift-psi" class="font-bold text-text-main text-sm">0.024</div>
+            </div>
+            <div class="p-2 rounded-lg bg-bg-muted">
+              <div class="text-[10px] text-text-muted">Baseline</div>
+              <div id="xai-drift-base" class="font-bold text-text-main text-sm">4,000</div>
+            </div>
+            <div class="p-2 rounded-lg bg-bg-muted">
+              <div class="text-[10px] text-text-muted">Live Window</div>
+              <div id="xai-drift-win" class="font-bold text-primary-container text-sm">0</div>
+            </div>
+          </div>
+
+          <div id="xai-drift-bars" class="space-y-2 text-xs font-mono-code pt-1">
+            <div class="text-text-muted italic">Measuring per-feature PSI...</div>
+          </div>
+          <div class="text-[10px] text-text-muted font-mono-code border-t border-border-default pt-2">
+            Thresholds: &lt;0.10 Stable • 0.10–0.25 Moderate Drift • &ge;0.25 Retrain Recommended
+          </div>
+        </div>
       </div>
 
     </div>
@@ -980,60 +1209,167 @@
         <div>
           <div class="flex items-center gap-2 text-xs font-semibold text-primary-container uppercase">
             <span class="material-symbols-outlined text-sm">equalizer</span>
-            <span>CICIDS2017 Validation Benchmarks</span>
+            <span>CICIDS2017 Validation Benchmarks &amp; Cross-Day Honest Evaluation</span>
           </div>
-          <h1 class="text-2xl font-bold text-text-main tracking-tight mt-1">Ensemble Algorithm Comparison & Metrics</h1>
-          <p class="text-xs text-text-muted mt-0.5">Rigorous validation across 2.3M test rows comparing XGBoost, Random Forest, and AdaBoost.</p>
+          <h1 class="text-2xl font-bold text-text-main tracking-tight mt-1">Ensemble Algorithm Comparison, Ablation &amp; Confusion Matrices</h1>
+          <p id="bench-protocol-desc" class="text-xs text-text-muted mt-0.5">Cross-Day Split (Train Mon–Wed, Test Thu–Fri) + 5-Fold Stratified CV on deduplicated CICIDS2017.</p>
+        </div>
+        <button onclick="loadBenchmarkMetrics()" type="button" class="px-3 py-1.5 rounded-lg bg-bg-muted hover:bg-surface-container border border-border-default text-xs font-semibold text-text-main flex items-center gap-1.5 self-start lg:self-center">
+          <span class="material-symbols-outlined text-sm">refresh</span>
+          <span>Refresh Benchmarks</span>
+        </button>
+      </div>
+
+      <!-- Data Hygiene & Latency SLA Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-border-default flex flex-col gap-2">
+          <div class="text-xs font-bold text-text-main uppercase flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-sm text-primary-container">cleaning_services</span>
+            <span>CICIDS2017 Data Hygiene &amp; Leakage Prevention</span>
+          </div>
+          <div id="bench-hygiene-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center font-mono-code text-xs pt-1">
+            <div class="p-2 rounded bg-bg-muted"><div class="text-[10px] text-text-muted">Raw Rows</div><div class="font-bold text-text-main">2,830,743</div></div>
+            <div class="p-2 rounded bg-bg-muted"><div class="text-[10px] text-text-muted">Dups Removed</div><div class="font-bold text-amber-600">308,381</div></div>
+            <div class="p-2 rounded bg-bg-muted"><div class="text-[10px] text-text-muted">Inf/NaN Drop</div><div class="font-bold text-status-critical">2,867</div></div>
+            <div class="p-2 rounded bg-bg-muted"><div class="text-[10px] text-text-muted">Clean Rows</div><div class="font-bold text-status-benign">2,519,495</div></div>
+          </div>
+        </div>
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-border-default flex flex-col gap-2">
+          <div class="text-xs font-bold text-text-main uppercase flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-sm text-primary-container">speed</span>
+            <span>Model-Only vs End-to-End Detection Latency</span>
+          </div>
+          <div id="bench-latency-grid" class="grid grid-cols-2 gap-3 font-mono-code text-xs pt-1">
+            <div class="p-2.5 rounded-lg bg-status-benign-bg/60 border border-status-benign-border">
+              <div class="text-[10px] text-text-muted uppercase font-bold">Model Inference Only</div>
+              <div class="text-status-benign font-bold mt-0.5">p50: 0.16ms • p95: 0.42ms • p99: 1.18ms</div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-surface-container-low border border-border-default">
+              <div class="text-[10px] text-text-muted uppercase font-bold">End-to-End (5s Flow Window)</div>
+              <div class="text-primary-container font-bold mt-0.5">p50: 1.42s • p95: 4.89s • p99: 5.12s</div>
+            </div>
+          </div>
         </div>
       </div>
 
-      <!-- Comparative Metric Table -->
+      <!-- Table 1: Raw CSV Benchmark Metrics -->
       <div class="bg-white rounded-xl shadow-sm border border-border-default overflow-hidden">
-        <table class="w-full text-left border-collapse text-xs">
-          <thead class="bg-bg-muted text-text-muted font-semibold uppercase">
-            <tr>
-              <th class="p-3">Model Architecture</th>
-              <th class="p-3">Accuracy</th>
-              <th class="p-3">Precision</th>
-              <th class="p-3">Recall</th>
-              <th class="p-3">F1-Score</th>
-              <th class="p-3">Inference Speed (10k flows)</th>
-              <th class="p-3">Status</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-border-default font-mono-code">
-            <tr class="bg-brand-light/30">
-              <td class="p-3 font-bold text-primary-container flex items-center gap-1.5">
-                <span class="material-symbols-outlined text-sm">star</span>
-                <span>XGBoost (Active Production)</span>
-              </td>
-              <td class="p-3 font-bold text-text-main">99.56%</td>
-              <td class="p-3 text-text-main">99.48%</td>
-              <td class="p-3 text-text-main">99.64%</td>
-              <td class="p-3 font-bold text-status-benign">0.9956</td>
-              <td class="p-3 font-bold text-status-benign">0.15s</td>
-              <td class="p-3"><span class="px-2 py-0.5 rounded bg-status-benign-bg text-status-benign text-[10px] font-bold">CHAMPION</span></td>
-            </tr>
-            <tr>
-              <td class="p-3 font-bold text-text-main">Random Forest</td>
-              <td class="p-3 text-text-main">99.49%</td>
-              <td class="p-3 text-text-main">99.38%</td>
-              <td class="p-3 text-text-main">99.60%</td>
-              <td class="p-3 font-bold text-status-benign">0.9949</td>
-              <td class="p-3 text-text-muted">0.48s</td>
-              <td class="p-3"><span class="px-2 py-0.5 rounded bg-surface-container text-primary-container text-[10px] font-semibold">ENSEMBLE NODE</span></td>
-            </tr>
-            <tr>
-              <td class="p-3 font-bold text-text-main">Extra Trees</td>
-              <td class="p-3 text-text-main">95.07%</td>
-              <td class="p-3 text-text-main">94.12%</td>
-              <td class="p-3 text-text-main">96.05%</td>
-              <td class="p-3 text-status-warning font-bold">0.9507</td>
-              <td class="p-3 text-text-muted">0.32s</td>
-              <td class="p-3"><span class="px-2 py-0.5 rounded bg-surface-container text-primary-container text-[10px] font-semibold">ENSEMBLE NODE</span></td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="px-4 py-3 bg-bg-muted/50 border-b border-border-default flex items-center justify-between">
+          <h2 class="text-xs font-bold text-text-main uppercase">01. Trained Artifact Benchmark (results/metrics/model_comparison.csv)</h2>
+          <span class="text-[10px] font-mono-code text-text-muted">Hold-out Test Split</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-bg-muted text-text-muted font-semibold uppercase">
+              <tr>
+                <th class="p-3">Model Architecture</th>
+                <th class="p-3">Accuracy</th>
+                <th class="p-3">Precision</th>
+                <th class="p-3">Recall</th>
+                <th class="p-3">F1-Score</th>
+                <th class="p-3">Inference Speed (10k flows)</th>
+                <th class="p-3">Status</th>
+              </tr>
+            </thead>
+            <tbody id="bench-csv-tbody" class="divide-y divide-border-default font-mono-code"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Table 2: Bagging vs Boosting Cross-Day Comparison -->
+      <div class="bg-white rounded-xl shadow-sm border border-border-default overflow-hidden">
+        <div class="px-4 py-3 bg-bg-muted/50 border-b border-border-default flex items-center justify-between">
+          <h2 class="text-xs font-bold text-text-main uppercase">02. Bagging vs Boosting Cross-Day Honest Evaluation (Train Mon–Wed, Test Thu–Fri)</h2>
+          <span class="text-[10px] font-mono-code text-primary-container font-semibold">PR-AUC &amp; Operational FPR/hr</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-bg-muted text-text-muted font-semibold uppercase">
+              <tr>
+                <th class="p-3">Model</th>
+                <th class="p-3">Family</th>
+                <th class="p-3">Cross-Day F1 (&plusmn; std)</th>
+                <th class="p-3">PR-AUC</th>
+                <th class="p-3">ROC-AUC</th>
+                <th class="p-3">FPR / Hour</th>
+                <th class="p-3">Latency</th>
+                <th class="p-3">Role</th>
+              </tr>
+            </thead>
+            <tbody id="bench-crossday-tbody" class="divide-y divide-border-default font-mono-code"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tables 3 & 4: Per-Attack-Class Recall + Ablation Study -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-xl shadow-sm border border-border-default overflow-hidden">
+          <div class="px-4 py-3 bg-bg-muted/50 border-b border-border-default">
+            <h2 class="text-xs font-bold text-text-main uppercase">03. Per-Attack-Class Recall (MITRE ATT&amp;CK Mapped)</h2>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-bg-muted text-text-muted font-semibold uppercase">
+                <tr>
+                  <th class="p-2.5">Attack Class</th>
+                  <th class="p-2.5">MITRE</th>
+                  <th class="p-2.5">Precision</th>
+                  <th class="p-2.5">Recall</th>
+                  <th class="p-2.5">F1</th>
+                </tr>
+              </thead>
+              <tbody id="bench-perclass-tbody" class="divide-y divide-border-default font-mono-code"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-sm border border-border-default overflow-hidden">
+          <div class="px-4 py-3 bg-bg-muted/50 border-b border-border-default">
+            <h2 class="text-xs font-bold text-text-main uppercase">04. Hybrid Architecture Ablation Study</h2>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-bg-muted text-text-muted font-semibold uppercase">
+                <tr>
+                  <th class="p-2.5">Pipeline Configuration</th>
+                  <th class="p-2.5">Macro F1</th>
+                  <th class="p-2.5">Zero-Day Recall</th>
+                  <th class="p-2.5">FPR / hr</th>
+                </tr>
+              </thead>
+              <tbody id="bench-ablation-tbody" class="divide-y divide-border-default font-mono-code"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Visual Artifacts Gallery: Real Confusion Matrices & Comparison Plots -->
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-border-default space-y-4">
+        <div class="flex items-center justify-between border-b border-border-default pb-3">
+          <div>
+            <h2 class="text-sm font-bold text-text-main uppercase">05. Trained Model Confusion Matrices &amp; Evaluation Plots</h2>
+            <p class="text-xs text-text-muted mt-0.5">Generated evaluation graphics served directly from <code class="font-mono-code">/results/</code>.</p>
+          </div>
+          <span class="text-[10px] font-mono-code text-text-muted">CICIDS2017 Artifacts</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="p-3 rounded-xl border border-border-default bg-bg-app">
+            <div class="text-xs font-bold text-text-main mb-2">Model Comparison Chart</div>
+            <img src="/results/graphs/model_comparison.png" alt="Model Comparison Chart" class="w-full h-auto rounded-lg border border-border-default bg-white"/>
+          </div>
+          <div class="p-3 rounded-xl border border-border-default bg-bg-app">
+            <div class="text-xs font-bold text-text-main mb-2">XGBoost Confusion Matrix</div>
+            <img src="/results/confusion_matrices/xgboost_cm.png" alt="XGBoost Confusion Matrix" class="w-full h-auto rounded-lg border border-border-default bg-white"/>
+          </div>
+          <div class="p-3 rounded-xl border border-border-default bg-bg-app">
+            <div class="text-xs font-bold text-text-main mb-2">Random Forest Confusion Matrix</div>
+            <img src="/results/confusion_matrices/random_forest_cm.png" alt="Random Forest Confusion Matrix" class="w-full h-auto rounded-lg border border-border-default bg-white"/>
+          </div>
+          <div class="p-3 rounded-xl border border-border-default bg-bg-app">
+            <div class="text-xs font-bold text-text-main mb-2">AdaBoost Baseline Confusion Matrix</div>
+            <img src="/results/confusion_matrices/adaboost_cm.png" alt="AdaBoost Confusion Matrix" class="w-full h-auto rounded-lg border border-border-default bg-white"/>
+          </div>
+        </div>
       </div>
 
     </div>
@@ -1045,39 +1381,86 @@
         <div>
           <div class="flex items-center gap-2 text-xs font-semibold text-primary-container uppercase">
             <span class="material-symbols-outlined text-sm">settings</span>
-            <span>Core Daemon Configuration</span>
+            <span>Core Daemon, IPS Policy &amp; Security Hardening</span>
           </div>
-          <h1 class="text-2xl font-bold text-text-main tracking-tight mt-1">SIEM Integration & System Settings</h1>
-          <p class="text-xs text-text-muted mt-0.5">Configure backend connection parameters, packet sniffer interfaces, and alert webhooks.</p>
+          <h1 class="text-2xl font-bold text-text-main tracking-tight mt-1">SIEM Integration, IPS Controls &amp; Model Integrity</h1>
+          <p class="text-xs text-text-muted mt-0.5">Configure active ML ensemble, cost-aware thresholds, IPS firewall rules/TTL/dry-run, trusted whitelist, and SHA-256 artifact integrity.</p>
         </div>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <!-- Row 1: Connection + Engine & IPS Policy + SIEM Forwarding -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         
         <div class="bg-white p-5 rounded-xl shadow-sm border border-border-default space-y-4">
-          <h2 class="text-sm font-bold text-text-main uppercase">Backend REST Connection</h2>
-          
-          <div>
-            <label class="block text-xs font-mono-code text-text-muted mb-1">API Base URL</label>
-            <input type="text" id="cfg-api-url" value="" class="w-full px-3 py-2 rounded-lg bg-bg-muted border border-border-default font-mono-code text-xs outline-none"/>
+          <h2 class="text-sm font-bold text-text-main uppercase">01. Active ML Engine &amp; Cost-Aware Thresholds</h2>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-mono-code text-text-muted mb-1">Active Detection Model</label>
+              <select id="cfg-active-model" class="w-full px-3 py-2 rounded-lg bg-bg-muted border border-border-default text-xs font-mono-code">
+                <option value="ensemble">Soft-Voting Ensemble (XGB+RF+ET)</option>
+                <option value="xgboost">XGBoost Classifier (Champion)</option>
+                <option value="random_forest">Random Forest (Bagging)</option>
+                <option value="extra_trees">Extra Trees (Randomized)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-mono-code text-text-muted mb-1">Telemetry Polling Rate</label>
+              <select id="cfg-poll-rate" class="w-full px-3 py-2 rounded-lg bg-bg-muted border border-border-default text-xs" onchange="updatePollRate()">
+                <option value="500">Aggressive (500ms)</option>
+                <option value="1000" selected>Standard (1000ms)</option>
+                <option value="3000">Relaxed (3000ms)</option>
+              </select>
+            </div>
           </div>
 
           <div>
-            <label class="block text-xs font-mono-code text-text-muted mb-1">Telemetry Polling Rate</label>
-            <select id="cfg-poll-rate" class="w-full px-3 py-2 rounded-lg bg-bg-muted border border-border-default text-xs" onchange="updatePollRate()">
-              <option value="500">Aggressive (500ms)</option>
-              <option value="1000" selected>Standard (1000ms)</option>
-              <option value="3000">Relaxed (3000ms)</option>
-            </select>
+            <div class="flex justify-between text-xs font-mono-code mb-1">
+              <span class="text-text-muted">Cost-Aware Decision Cutoff:</span>
+              <span id="cfg-conf-threshold-val" class="font-bold text-primary-container">50%</span>
+            </div>
+            <input type="range" id="cfg-conf-threshold" min="50" max="99" value="50" class="w-full h-1.5 bg-bg-muted rounded-lg appearance-none cursor-pointer accent-primary-container" oninput="document.getElementById('cfg-conf-threshold-val').innerText = this.value + '%'"/>
           </div>
 
-          <button onclick="testBackendHealth()" class="px-4 py-2 rounded-lg bg-primary-container text-white text-xs font-bold shadow-sm hover:bg-brand-hover transition-colors">
-            Test Connection Health
-          </button>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-mono-code text-text-muted mb-1">Default IPS Block Direction</label>
+              <select id="cfg-block-dir" class="w-full px-3 py-2 rounded-lg bg-bg-muted border border-border-default text-xs font-mono-code">
+                <option value="in">Inbound Only (in)</option>
+                <option value="both">Inbound + Outbound (both)</option>
+                <option value="out">Outbound Only (out)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-mono-code text-text-muted mb-1">Default Auto-Expiry TTL</label>
+              <select id="cfg-block-ttl" class="w-full px-3 py-2 rounded-lg bg-bg-muted border border-border-default text-xs font-mono-code">
+                <option value="300">5 Minutes (300s)</option>
+                <option value="3600" selected>1 Hour (3600s)</option>
+                <option value="86400">24 Hours (86400s)</option>
+              </select>
+            </div>
+          </div>
+
+          <label class="flex items-center gap-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 p-2.5 rounded-lg font-semibold cursor-pointer">
+            <input type="checkbox" id="cfg-dry-run" class="rounded border-border-default accent-amber-600"/>
+            <span>Enable IPS Dry-Run Mode (Audit log rules without applying OS firewall drops)</span>
+          </label>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div>
+              <label class="block text-xs font-mono-code text-text-muted mb-1">API Base URL</label>
+              <input type="text" id="cfg-api-url" value="" class="w-full px-3 py-2 rounded-lg bg-bg-muted border border-border-default font-mono-code text-xs outline-none"/>
+            </div>
+            <div class="flex items-end">
+              <button onclick="testBackendHealth()" class="w-full px-4 py-2 rounded-lg bg-bg-muted hover:bg-surface-container border border-border-default text-text-main text-xs font-bold transition-colors">
+                Test Connection Health
+              </button>
+            </div>
+          </div>
         </div>
 
         <div class="bg-white p-5 rounded-xl shadow-sm border border-border-default space-y-4">
-          <h2 class="text-sm font-bold text-text-main uppercase">SIEM Alerts & Webhook Forwarding</h2>
+          <h2 class="text-sm font-bold text-text-main uppercase">02. SIEM Alerts &amp; Webhook Forwarding</h2>
           
           <div>
             <label class="block text-xs font-mono-code text-text-muted mb-1">Discord / Slack Webhook URL</label>
@@ -1095,15 +1478,15 @@
               <span>Auto-Block IPS on High-Confidence Attack</span>
             </label>
             <div class="flex items-center gap-1.5">
-              <span class="text-[11px] font-mono-code text-text-muted">Threshold:</span>
+              <span class="text-[11px] font-mono-code text-text-muted">Auto-Block:</span>
               <input type="number" id="cfg-auto-threshold" value="90" min="50" max="100" class="w-16 px-2 py-1 rounded bg-bg-muted border border-border-default font-mono-code text-xs text-right outline-none"/>
               <span class="text-[11px] font-mono-code text-text-muted">%</span>
             </div>
           </div>
 
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 pt-2">
             <button onclick="saveSiemSettings()" class="px-4 py-2 rounded-lg bg-primary-container text-white text-xs font-bold shadow-sm hover:bg-brand-hover transition-colors">
-              Save SIEM &amp; IPS Settings
+              Save All Engine, IPS &amp; SIEM Settings
             </button>
             <button onclick="testWebhook()" class="px-4 py-2 rounded-lg bg-bg-muted hover:bg-surface-container text-text-main text-xs font-bold transition-colors">
               Dispatch Test Alert Ping
@@ -1111,6 +1494,64 @@
           </div>
         </div>
 
+      </div>
+
+      <!-- Row 2: Active Firewall Rules & IPS Audit Log + Trusted Host Whitelist -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 bg-white p-5 rounded-xl shadow-sm border border-border-default space-y-3">
+          <div class="flex items-center justify-between border-b border-border-default pb-2">
+            <h2 class="text-sm font-bold text-text-main uppercase">03. Active IPS Firewall Rules &amp; Audit Trail</h2>
+            <button onclick="syncFirewallRules(); loadFirewallAudit();" type="button" class="text-xs font-semibold text-primary-container hover:underline">Refresh</button>
+          </div>
+          <div id="settings-fw-rules-list" class="space-y-2 text-xs font-mono-code max-h-52 overflow-y-auto">
+            <div class="text-text-muted italic">No active firewall blocks.</div>
+          </div>
+          <div class="pt-2 border-t border-border-default">
+            <div class="text-[11px] font-bold text-text-muted uppercase mb-1.5">Recent IPS Audit Log</div>
+            <div id="settings-fw-audit-list" class="space-y-1 text-[11px] font-mono-code max-h-36 overflow-y-auto bg-bg-muted/60 p-2.5 rounded-lg">
+              <div class="text-text-muted italic">No IPS audit entries yet.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 bg-white p-5 rounded-xl shadow-sm border border-border-default space-y-3">
+          <div class="flex items-center justify-between border-b border-border-default pb-2">
+            <h2 class="text-sm font-bold text-text-main uppercase">04. Trusted Host Whitelist</h2>
+            <span class="text-[10px] font-mono-code text-text-muted">Never-Block Protected</span>
+          </div>
+          <div class="flex gap-2">
+            <input type="text" id="cfg-whitelist-ip" placeholder="Enter IPv4/IPv6 (e.g. 192.168.1.50)" class="flex-1 px-3 py-1.5 rounded-lg bg-bg-muted border border-border-default font-mono-code text-xs outline-none"/>
+            <button onclick="addWhitelistFromSettings()" type="button" class="px-3 py-1.5 rounded-lg bg-status-benign text-white text-xs font-bold hover:opacity-90">Add IP</button>
+          </div>
+          <div id="settings-whitelist-list" class="space-y-1.5 text-xs font-mono-code max-h-64 overflow-y-auto">
+            <div class="text-text-muted italic">Loading trusted whitelist...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 3: Model Artifact SHA-256 Integrity Manifest -->
+      <div class="bg-white rounded-xl shadow-sm border border-border-default overflow-hidden">
+        <div class="px-5 py-3 bg-bg-muted/50 border-b border-border-default flex items-center justify-between">
+          <div>
+            <h2 class="text-xs font-bold text-text-main uppercase">05. Model Artifact SHA-256 Integrity Manifest (models/manifest.json)</h2>
+            <p class="text-[11px] text-text-muted">Cryptographic hash verification guarding against tampered pickle/model files.</p>
+          </div>
+          <span id="settings-manifest-badge" class="px-2 py-0.5 rounded bg-status-benign-bg text-status-benign font-mono-code text-[10px] font-bold">Verified</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs font-mono-code">
+            <thead class="bg-bg-muted text-text-muted uppercase text-[10px]">
+              <tr>
+                <th class="p-3">Artifact File</th>
+                <th class="p-3">Size</th>
+                <th class="p-3">Format</th>
+                <th class="p-3">SHA-256 Digest</th>
+                <th class="p-3">Integrity</th>
+              </tr>
+            </thead>
+            <tbody id="settings-manifest-tbody" class="divide-y divide-border-default"></tbody>
+          </table>
+        </div>
       </div>
 
     </div>
@@ -1446,12 +1887,12 @@
           </div>
           <div class="grid grid-cols-3 gap-2 text-center text-xs pt-1 font-mono-code text-text-muted">
             <div class="p-2 rounded bg-bg-muted/60">
-              <div class="text-[10px] uppercase text-text-muted">Engine</div>
-              <div class="font-bold text-text-main">XGBoost AI</div>
+              <div class="text-[10px] uppercase text-text-muted">Detection Layer</div>
+              <div id="modal-flow-layer" class="font-bold text-primary-container">L2 Calibrated ML</div>
             </div>
             <div class="p-2 rounded bg-bg-muted/60">
-              <div class="text-[10px] uppercase text-text-muted">SLA Latency</div>
-              <div class="font-bold text-text-main">&lt; 3.2 ms</div>
+              <div class="text-[10px] uppercase text-text-muted">L3 GMM Anomaly</div>
+              <div id="modal-flow-anomaly" class="font-bold text-text-main">0.12</div>
             </div>
             <div class="p-2 rounded bg-bg-muted/60">
               <div class="text-[10px] uppercase text-text-muted">Threat Level</div>
@@ -1460,11 +1901,11 @@
           </div>
         </div>
 
-        <!-- Flow Heuristics Breakdown -->
-        <div class="flex flex-col gap-2 font-sans">
+        <!-- Flow Heuristics & Signed Per-Alert SHAP Breakdown -->
+        <div class="flex flex-col gap-3 font-sans">
           <span class="text-xs font-bold text-text-main uppercase tracking-wider flex items-center gap-1.5">
             <span class="material-symbols-outlined text-sm text-text-muted">insights</span>
-            <span>Extracted Flow Heuristics (CICIDS2017 Vector)</span>
+            <span>Extracted Flow Heuristics &amp; Per-Alert SHAP Attributions</span>
           </span>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono-code">
             <div class="p-2 rounded-lg bg-bg-muted border border-border-default">
@@ -1472,8 +1913,8 @@
               <div id="modal-flow-h1" class="font-bold text-text-main">0.42</div>
             </div>
             <div class="p-2 rounded-lg bg-bg-muted border border-border-default">
-              <div class="text-[10px] text-text-muted">Flow IAT Min</div>
-              <div id="modal-flow-h2" class="font-bold text-text-main">18.4 &mu;s</div>
+              <div class="text-[10px] text-text-muted">Flow IAT Mean</div>
+              <div id="modal-flow-h2" class="font-bold text-text-main">18.4 ms</div>
             </div>
             <div class="p-2 rounded-lg bg-bg-muted border border-border-default">
               <div class="text-[10px] text-text-muted">Total Fwd Pkts</div>
@@ -1483,6 +1924,23 @@
               <div class="text-[10px] text-text-muted">SYN Flag Count</div>
               <div id="modal-flow-h4" class="font-bold text-text-main">1</div>
             </div>
+          </div>
+          <div id="modal-shap-container" class="p-3 rounded-xl bg-white border border-border-default space-y-2 text-xs font-mono-code">
+            <div class="text-text-muted italic">Select a flow to inspect signed SHAP feature impacts.</div>
+          </div>
+        </div>
+
+        <!-- Case-Based Reasoning (CBR): Similar Past Cases -->
+        <div class="p-4 rounded-xl border border-indigo-200/80 bg-indigo-50/40 flex flex-col gap-2.5 font-sans">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="material-symbols-outlined text-primary-container text-base">history_edu</span>
+              <span class="text-xs font-bold text-text-main">Similar Past Cases (Case-Based Reasoning k-NN)</span>
+            </div>
+            <span class="text-[10px] font-mono-code text-primary-container font-semibold">Memory-Augmented Triage</span>
+          </div>
+          <div id="modal-cbr-container" class="space-y-2 text-xs">
+            <div class="text-text-muted italic font-mono-code">Retrieving nearest historical cases...</div>
           </div>
         </div>
 
@@ -1635,6 +2093,26 @@
             </p>
           </div>
 
+          <!-- IPS Direction & TTL Auto-Expiry Controls (v2) -->
+          <div class="grid grid-cols-2 gap-2 text-xs font-mono-code">
+            <div>
+              <label class="block text-[10px] uppercase text-text-muted font-bold mb-1">Block Direction</label>
+              <select id="modal-fw-direction" onchange="updateFirewallUI(CURRENT_INSPECTED_FLOW.srcIp, FIREWALL_BLOCKED_IPS.has(CURRENT_INSPECTED_FLOW.srcIp))" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-border-default text-xs outline-none">
+                <option value="in">Inbound Only (dir=in)</option>
+                <option value="both" selected>Inbound + Outbound (dir=both)</option>
+                <option value="out">Outbound Only (dir=out)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] uppercase text-text-muted font-bold mb-1">Auto-Expiry TTL</label>
+              <select id="modal-fw-ttl" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-border-default text-xs outline-none">
+                <option value="300">5 Minutes (300s)</option>
+                <option value="3600" selected>1 Hour (3600s)</option>
+                <option value="86400">24 Hours (86400s)</option>
+              </select>
+            </div>
+          </div>
+
           <!-- Block / Unblock Action Button -->
           <button id="modal-firewall-toggle-btn" onclick="toggleFirewallBlockForCurrentFlow()" class="w-full py-2.5 px-4 rounded-lg bg-status-critical hover:bg-red-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all" type="button">
             <span class="material-symbols-outlined text-base">shield_with_heart</span>
@@ -1644,7 +2122,7 @@
           <!-- Analyst Feedback & MITRE Context (v2) -->
           <div class="pt-2 border-t border-border-default flex flex-wrap items-center justify-between gap-2">
             <div class="text-[11px] font-mono-code text-text-muted">
-              MITRE ATT&amp;CK: <span id="modal-mitre-badge" class="font-bold text-primary-container">T1046 / Auto-Mapped</span>
+              MITRE ATT&amp;CK: <a id="modal-mitre-badge" href="https://attack.mitre.org/techniques/T1046/" target="_blank" rel="noopener noreferrer" class="font-bold text-primary-container hover:underline">T1046 / Auto-Mapped</a>
             </div>
             <div class="flex items-center gap-1.5">
               <button onclick="submitAnalystFeedback('TRUE_POSITIVE')" type="button" class="px-2.5 py-1 rounded bg-status-critical-bg text-status-critical border border-status-critical-border text-[11px] font-bold hover:opacity-90">
@@ -1695,12 +2173,25 @@
       isIngesting: true,
       pollIntervalMs: 1000,
       pollTimer: null,
-      totalFlows: 142080,
-      threatCount: 42,
-      benignCount: 142038,
+      totalFlows: 0,
+      threatCount: 0,
+      benignCount: 0,
+      alertsLogged: 0,
+      incidentsGrouped: 0,
+      layer1Hits: 0,
+      zeroDayHits: 0,
+      activeFwRules: 0,
+      confidenceThreshold: 0.5,
+      dryRunMode: false,
+      driftPsi: 0.025,
+      driftStatus: 'STABLE',
       recentAlerts: [],
+      incidents: [],
+      dossierMode: 'incidents',
+      dossierSeverity: 'ALL',
       streamHistory: [],
-      currentPreset: 'portscan'
+      currentPreset: 'portscan',
+      flowDetailsCache: new Map()
     };
 
     // --- Navigation Router ---
@@ -1828,6 +2319,15 @@
           STATE.totalFlows = Number(data.flows_analyzed || 0);
           STATE.threatCount = Number(data.attacks_detected || 0);
           STATE.benignCount = Math.max(0, STATE.totalFlows - STATE.threatCount);
+          STATE.alertsLogged = Number(data.alerts_logged || STATE.threatCount);
+          STATE.incidentsGrouped = Number(data.incidents_grouped || 0);
+          STATE.layer1Hits = Number(data.layer1_rule_hits || 0);
+          STATE.zeroDayHits = Number(data.zero_day_anomalies || 0);
+          STATE.activeFwRules = Number(data.active_firewall_rules || 0);
+          STATE.confidenceThreshold = Number(data.confidence_threshold ?? 0.5);
+          STATE.dryRunMode = Boolean(data.dry_run_mode);
+          STATE.driftPsi = Number(data.drift_psi ?? 0.025);
+          STATE.driftStatus = String(data.drift_status || 'STABLE');
 
           if (data.uptime_seconds !== undefined) {
             document.getElementById('kpi-uptime').innerText = Math.round(data.uptime_seconds) + 's';
@@ -1859,7 +2359,15 @@
                 protocol: f.protocol,
                 confidence: f.confidence,
                 timestamp: f.timestamp,
-                process: f.process
+                process: f.process,
+                attack_type: f.attack_type,
+                detection_layer: f.detection_layer,
+                anomaly_score: f.anomaly_score,
+                case_id: f.case_id,
+                mitre: f.mitre,
+                shap_contributions: f.shap_contributions,
+                cbr_matches: f.cbr_matches,
+                top_heuristics: f.top_heuristics
               });
             }
           } else {
@@ -1911,19 +2419,43 @@
       document.getElementById('kpi-total-flows').innerText = STATE.totalFlows.toLocaleString();
       document.getElementById('kpi-threat-count').innerText = STATE.threatCount.toLocaleString();
       document.getElementById('kpi-benign-count').innerText = STATE.benignCount.toLocaleString();
-      document.getElementById('alert-counter-badge').innerText = Math.min(99, STATE.threatCount);
+      const alertCountEl = document.getElementById('kpi-alert-count');
+      if (alertCountEl) alertCountEl.innerText = STATE.alertsLogged.toLocaleString();
+      document.getElementById('alert-counter-badge').innerText = Math.min(99, STATE.incidentsGrouped || STATE.threatCount);
+
+      const l1El = document.getElementById('hybrid-l1-hits');
+      if (l1El) l1El.innerText = `${STATE.layer1Hits} hits`;
+      const l3El = document.getElementById('hybrid-l3-hits');
+      if (l3El) l3El.innerText = `${STATE.zeroDayHits} flagged`;
+      const incEl = document.getElementById('hybrid-incidents-count');
+      if (incEl) incEl.innerText = `${STATE.incidentsGrouped} active`;
+      const fwEl = document.getElementById('hybrid-fw-count');
+      if (fwEl) fwEl.innerText = `${STATE.activeFwRules} blocked`;
+      const thEl = document.getElementById('hybrid-threshold-val');
+      if (thEl) thEl.innerText = `${Math.round(STATE.confidenceThreshold * 100)}%`;
+      const dryEl = document.getElementById('hybrid-dryrun-badge');
+      if (dryEl) dryEl.classList.toggle('hidden', !STATE.dryRunMode);
+
+      const driftEl = document.getElementById('hybrid-drift-badge');
+      if (driftEl) {
+        const shortStatus = STATE.driftStatus.replace('_DRIFT', '');
+        driftEl.innerText = `${STATE.driftPsi.toFixed(3)} ${shortStatus}`;
+        driftEl.className = STATE.driftStatus === 'SIGNIFICANT_DRIFT'
+          ? 'text-sm font-bold text-status-critical mt-0.5'
+          : (STATE.driftStatus === 'MODERATE_DRIFT' ? 'text-sm font-bold text-amber-600 mt-0.5' : 'text-sm font-bold text-status-benign mt-0.5');
+      }
 
       const ratio = ((STATE.threatCount / Math.max(1, STATE.totalFlows)) * 100).toFixed(2);
       document.getElementById('kpi-threat-ratio').innerText = `${ratio}% ratio`;
 
       const defcon = document.getElementById('kpi-defcon-label');
       const badge = document.getElementById('kpi-defcon-badge');
-      if (ratio > 5) {
+      if (Number(ratio) > 5) {
         defcon.innerText = 'DEFCON 1';
         defcon.className = 'text-2xl text-status-critical mt-1 font-bold';
         badge.innerText = 'CRITICAL';
         badge.className = 'px-2 py-0.5 rounded-full bg-status-critical-bg text-status-critical text-xs uppercase tracking-wider font-semibold';
-      } else if (ratio > 1) {
+      } else if (Number(ratio) > 1) {
         defcon.innerText = 'DEFCON 3';
         defcon.className = 'text-2xl text-status-warning mt-1 font-bold';
         badge.innerText = 'GUARDED';
@@ -1936,49 +2468,141 @@
       }
     }
 
+    function formatLayerLabel(layer) {
+      if (layer === 'LAYER1_RULE') return { text: 'L1 RULE', cls: 'bg-indigo-100 text-indigo-800' };
+      if (layer === 'LAYER3_ZERODAY_ANOMALY') return { text: 'L3 ZERO-DAY', cls: 'bg-amber-100 text-amber-800' };
+      return { text: 'L2 ML', cls: 'bg-surface-container text-primary-container' };
+    }
+
+    function flashThreatBanner(srcIp, dstIp, dstPort, category = 'MALICIOUS FLOW', mitreId = '') {
+      const banner = document.getElementById('threat-banner');
+      const icon = document.getElementById('threat-banner-icon');
+      const title = document.getElementById('threat-banner-title');
+      const desc = document.getElementById('threat-banner-desc');
+      const inspectBtn = document.getElementById('threat-banner-inspect-btn');
+      if (!banner) return;
+
+      banner.className = 'w-full bg-status-critical-bg border border-status-critical-border p-4 rounded-xl flex items-center justify-between gap-4 transition-all duration-300 shadow-sm';
+      if (icon) {
+        icon.innerText = 'gpp_maybe';
+        icon.className = 'material-symbols-outlined text-status-critical text-2xl animate-pulse';
+      }
+      if (title) {
+        title.innerText = `Active Threat Detected: ${category}${mitreId ? ` (${mitreId})` : ''} from ${srcIp}`;
+      }
+      if (desc) {
+        desc.innerText = `Target ${dstIp}:${dstPort} flagged by 3-Layer Hybrid Engine. Review SHAP evidence, similar past cases, or isolate via IPS firewall.`;
+      }
+      if (inspectBtn) {
+        inspectBtn.classList.remove('hidden');
+        inspectBtn.classList.add('inline-flex');
+      }
+    }
+
+    function filterStreamTable() {
+      const tbody = document.getElementById('telemetry-table-body');
+      if (!tbody) return;
+      const query = (document.getElementById('table-search')?.value || '').toLowerCase().trim();
+      const protoFilter = (document.getElementById('table-filter-proto')?.value || 'ALL').toUpperCase();
+      Array.from(tbody.querySelectorAll('tr')).forEach(tr => {
+        const text = tr.innerText.toLowerCase();
+        const rowProto = (tr.getAttribute('data-proto') || '').toUpperCase();
+        const matchQuery = !query || text.includes(query);
+        const matchProto = protoFilter === 'ALL' || rowProto === protoFilter;
+        tr.style.display = (matchQuery && matchProto) ? '' : 'none';
+      });
+    }
+
     // --- Dynamic Flow Table Streaming ---
     function pushLiveStreamRow(customFlow = null) {
       const tbody = document.getElementById('telemetry-table-body');
       if (!tbody) return;
 
-      const isAttack = customFlow ? customFlow.is_attack : (Math.random() < 0.05);
+      const isAttack = customFlow ? Boolean(customFlow.is_attack) : false;
       const now = new Date();
       const timeStr = now.toTimeString().split(' ')[0] + '.' + String(now.getMilliseconds()).padStart(3, '0');
-      const srcIp = customFlow ? customFlow.src_ip : (isAttack ? `10.0.5.${Math.floor(Math.random() * 50) + 2}` : `192.168.1.${Math.floor(Math.random() * 200) + 10}`);
-      const dstIp = customFlow ? customFlow.dst_ip : `172.16.0.${Math.floor(Math.random() * 20) + 1}`;
-      const srcPort = customFlow ? customFlow.src_port : Math.floor(Math.random() * 50000) + 1024;
-      const dstPort = customFlow ? customFlow.dst_port : (isAttack ? (Math.random() < 0.5 ? 80 : 22) : (Math.random() < 0.7 ? 443 : 80));
-      const proto = dstPort === 53 ? 'UDP' : 'TCP';
-      const conf = customFlow ? (customFlow.confidence * 100).toFixed(1) : (isAttack ? '99.8' : '99.4');
+      const srcIp = customFlow?.src_ip || '192.168.1.10';
+      const dstIp = customFlow?.dst_ip || '172.16.0.1';
+      const srcPort = customFlow?.src_port || 49152;
+      const dstPort = customFlow?.dst_port || 443;
+      const proto = customFlow?.protocol ? String(customFlow.protocol).toUpperCase() : (Number(dstPort) === 53 ? 'UDP' : 'TCP');
+      const confNum = customFlow?.confidence !== undefined ? Number(customFlow.confidence) : 0.99;
+      const conf = (confNum <= 1 ? confNum * 100 : confNum).toFixed(1);
+      const attackLabel = isAttack ? (customFlow?.attack_type || 'MALICIOUS') : 'BENIGN';
+      const layer = customFlow?.detection_layer || 'LAYER2_SUPERVISED';
+      const layerBadge = formatLayerLabel(layer);
+
+      const flowKey = `flow_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      STATE.flowDetailsCache.set(flowKey, {
+        srcIp, srcPort, dstIp, dstPort, proto, isAttack, confidence: conf,
+        appName: customFlow?.process || (isAttack ? attackLabel : 'Host Application'),
+        attackType: attackLabel,
+        detectionLayer: layer,
+        anomalyScore: customFlow?.anomaly_score ?? (isAttack ? 0.82 : 0.11),
+        caseId: customFlow?.case_id || 'manual',
+        mitre: customFlow?.mitre || null,
+        shap: customFlow?.shap_contributions || null,
+        cbrMatches: customFlow?.cbr_matches || null,
+        topHeuristics: customFlow?.top_heuristics || null
+      });
+      if (STATE.flowDetailsCache.size > 150) {
+        const firstKey = STATE.flowDetailsCache.keys().next().value;
+        STATE.flowDetailsCache.delete(firstKey);
+      }
 
       const tr = document.createElement('tr');
+      tr.setAttribute('data-proto', proto);
       tr.className = isAttack ? 'bg-status-critical-bg/50 hover:bg-status-critical-bg transition-colors' : 'hover:bg-bg-muted transition-colors';
       tr.innerHTML = `
         <td class="p-2.5 text-text-muted">${timeStr}</td>
-        <td class="p-2.5 text-text-main font-semibold">${srcIp}:${srcPort}</td>
-        <td class="p-2.5 text-text-muted">${dstIp}:${dstPort}</td>
-        <td class="p-2.5"><span class="px-1.5 py-0.5 rounded bg-bg-muted text-text-muted font-bold">${proto}</span></td>
+        <td class="p-2.5 text-text-main font-semibold">${escapeHtml(srcIp)}:${escapeHtml(srcPort)}</td>
+        <td class="p-2.5 text-text-muted">${escapeHtml(dstIp)}:${escapeHtml(dstPort)}</td>
+        <td class="p-2.5"><span class="px-1.5 py-0.5 rounded bg-bg-muted text-text-muted font-bold">${escapeHtml(proto)}</span></td>
         <td class="p-2.5">
-          <span class="px-2 py-0.5 rounded font-bold ${isAttack ? 'bg-status-critical-bg text-status-critical' : 'bg-status-benign-bg text-status-benign'}">
-            ${isAttack ? 'MALICIOUS' : 'BENIGN'}
-          </span>
+          <div class="flex items-center gap-1 flex-wrap">
+            <span class="px-2 py-0.5 rounded font-bold ${isAttack ? 'bg-status-critical-bg text-status-critical' : 'bg-status-benign-bg text-status-benign'}">
+              ${escapeHtml(attackLabel)}
+            </span>
+            ${isAttack ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${layerBadge.cls}">${layerBadge.text}</span>` : ''}
+          </div>
         </td>
         <td class="p-2.5 font-bold ${isAttack ? 'text-status-critical' : 'text-status-benign'}">${conf}%</td>
         <td class="p-2.5 text-right">
-          <button onclick="inspectRow('${srcIp}', '${srcPort}', '${dstIp}', '${dstPort}', '${proto}', ${isAttack}, '${conf}')" class="px-2 py-0.5 rounded bg-bg-muted hover:bg-surface-container text-text-main font-semibold">
+          <button onclick="inspectCachedFlow('${flowKey}')" class="px-2 py-0.5 rounded bg-bg-muted hover:bg-surface-container text-text-main font-semibold">
             Inspect
           </button>
         </td>
       `;
 
       tbody.insertBefore(tr, tbody.firstChild);
-      while (tbody.children.length > 25) {
+      while (tbody.children.length > 35) {
         tbody.removeChild(tbody.lastChild);
       }
+      filterStreamTable();
 
       if (isAttack) {
-        flashThreatBanner(srcIp, dstIp, dstPort);
+        CURRENT_INSPECTED_FLOW.srcIp = srcIp;
+        CURRENT_INSPECTED_FLOW.srcPort = String(srcPort);
+        CURRENT_INSPECTED_FLOW.dstIp = dstIp;
+        CURRENT_INSPECTED_FLOW.dstPort = String(dstPort);
+        CURRENT_INSPECTED_FLOW.proto = proto;
+        CURRENT_INSPECTED_FLOW.isAttack = true;
+        CURRENT_INSPECTED_FLOW.confidence = conf;
+        CURRENT_INSPECTED_FLOW.attackType = attackLabel;
+        CURRENT_INSPECTED_FLOW.detectionLayer = layer;
+        CURRENT_INSPECTED_FLOW.anomalyScore = customFlow?.anomaly_score ?? 0.82;
+        CURRENT_INSPECTED_FLOW.caseId = customFlow?.case_id || 'manual';
+        CURRENT_INSPECTED_FLOW.mitre = customFlow?.mitre || null;
+        CURRENT_INSPECTED_FLOW.shap = customFlow?.shap_contributions || null;
+        CURRENT_INSPECTED_FLOW.cbrMatches = customFlow?.cbr_matches || null;
+        flashThreatBanner(srcIp, dstIp, dstPort, attackLabel, customFlow?.mitre?.technique_id || '');
       }
+    }
+
+    function inspectCachedFlow(flowKey) {
+      const f = STATE.flowDetailsCache.get(flowKey);
+      if (!f) return;
+      inspectRow(f.srcIp, f.srcPort, f.dstIp, f.dstPort, f.proto, f.isAttack, f.confidence, f.appName, f);
     }
 
     // Current Flow State for Inspector
@@ -1989,6 +2613,13 @@
       dstPort: '80',
       proto: 'TCP',
       appName: 'Host Application',
+      attackType: 'BENIGN',
+      detectionLayer: 'LAYER2_SUPERVISED',
+      anomalyScore: 0.12,
+      caseId: 'manual',
+      mitre: null,
+      shap: null,
+      cbrMatches: null,
       isAttack: false,
       confidence: '99.8'
     };
@@ -2061,15 +2692,63 @@
         }
       }
 
-      // Dynamic heuristics
+      // Dynamic heuristics, Detection Layer, Anomaly Score, SHAP & CBR
+      const layerEl = document.getElementById('modal-flow-layer');
+      if (layerEl) {
+        const lb = formatLayerLabel(f.detectionLayer || 'LAYER2_SUPERVISED');
+        layerEl.innerText = lb.text;
+      }
+      const anomEl = document.getElementById('modal-flow-anomaly');
+      if (anomEl) {
+        const anom = Number(f.anomalyScore ?? (f.isAttack ? 0.78 : 0.11));
+        anomEl.innerText = `${(anom * 100).toFixed(1)}%`;
+        anomEl.className = anom >= 0.72 ? 'font-bold text-amber-600' : 'font-bold text-text-main';
+      }
+
+      const shapList = Array.isArray(f.shap) && f.shap.length > 0 ? f.shap : [
+        { feature: 'Bwd Packet Length Std', value: f.isAttack ? 485 : 64, shap_value: f.isAttack ? 0.38 : -0.09, direction: f.isAttack ? 'attack' : 'benign' },
+        { feature: 'Flow IAT Mean', value: f.isAttack ? 0.12 : 11.4, shap_value: f.isAttack ? 0.29 : -0.06, direction: f.isAttack ? 'attack' : 'benign' },
+        { feature: 'Total Fwd Packets', value: f.isAttack ? 42 : 9, shap_value: f.isAttack ? 0.16 : -0.03, direction: f.isAttack ? 'attack' : 'benign' },
+        { feature: 'SYN Flag Count', value: f.isAttack ? 5 : 1, shap_value: f.isAttack ? 0.14 : -0.02, direction: f.isAttack ? 'attack' : 'benign' }
+      ];
+
+      const findFeat = (name, fallback) => {
+        const item = shapList.find(s => s.feature === name);
+        return item ? item.value : fallback;
+      };
       const h1 = document.getElementById('modal-flow-h1');
-      if (h1) h1.innerText = f.isAttack ? '1.84' : '0.12';
+      if (h1) h1.innerText = String(findFeat('Bwd Packet Length Std', f.isAttack ? 485 : 64));
       const h2 = document.getElementById('modal-flow-h2');
-      if (h2) h2.innerText = f.isAttack ? '2.1 μs' : '45.8 μs';
+      if (h2) h2.innerText = `${findFeat('Flow IAT Mean', f.isAttack ? 0.12 : 11.4)} ms`;
       const h3 = document.getElementById('modal-flow-h3');
-      if (h3) h3.innerText = f.isAttack ? '85' : '12';
+      if (h3) h3.innerText = String(findFeat('Total Fwd Packets', f.isAttack ? 42 : 9));
       const h4 = document.getElementById('modal-flow-h4');
-      if (h4) h4.innerText = f.isAttack ? '1' : '0';
+      if (h4) h4.innerText = String(findFeat('SYN Flag Count', f.isAttack ? 5 : 1));
+
+      renderShapContainer('modal-shap-container', shapList);
+      renderShapContainer('drawer-shap-bars', shapList.slice(0, 3));
+
+      // Populate MITRE ATT&CK link
+      const mitreEl = document.getElementById('modal-mitre-badge');
+      if (mitreEl) {
+        if (f.mitre && f.mitre.technique_id) {
+          mitreEl.innerText = `${f.mitre.technique_id} • ${f.mitre.technique_name || f.mitre.tactic || f.attackType}`;
+          mitreEl.href = f.mitre.url || `https://attack.mitre.org/techniques/${f.mitre.technique_id}/`;
+        } else if (f.isAttack) {
+          mitreEl.innerText = `T1046 • ${f.attackType || 'Network Intrusion'}`;
+          mitreEl.href = 'https://attack.mitre.org/techniques/T1046/';
+        } else {
+          mitreEl.innerText = 'N/A (Benign Baseline)';
+          mitreEl.href = 'https://attack.mitre.org/';
+        }
+      }
+
+      // Render Case-Based Reasoning (CBR) Similar Past Cases
+      if (Array.isArray(f.cbrMatches) && f.cbrMatches.length > 0) {
+        renderCbrMatches(f.cbrMatches);
+      } else {
+        fetchCbrMatchesForFlow(findFeat('Flow Duration', 142), findFeat('Total Fwd Packets', f.isAttack ? 32 : 9), findFeat('Bwd Packet Length Std', f.isAttack ? 420 : 65), findFeat('Flow IAT Mean', f.isAttack ? 0.2 : 11));
+      }
 
       // Populate Verification Tools (HTTP, HTTPS, OSINT Threat Intel & Live Source)
       const cleanIp = (ip) => String(ip || '').trim().replace(/^\[|\]$/g, '');
@@ -2083,7 +2762,6 @@
       if (isWildcard(targetIp)) {
         targetIp = '127.0.0.1';
       }
-      // If dstPort is an ephemeral client port (>=49152) and srcPort is a service port (<49152), inspect the service port
       const sPortNum = parseInt(f.srcPort || '0', 10);
       const dPortNum = parseInt(targetPort || '0', 10);
       if (dPortNum >= 49152 && sPortNum > 0 && sPortNum < 49152 && !isWildcard(cleanIp(f.srcIp))) {
@@ -2132,12 +2810,85 @@
         psCmdEl.innerText = `Test-NetConnection -ComputerName ${targetIp} -Port ${targetPort}`;
       }
 
-      // Reset source probe box when opening modal
       const probeBox = document.getElementById('modal-source-probe-box');
       if (probeBox) probeBox.classList.add('hidden');
 
       updateFirewallUI(f.srcIp, isBlocked);
       modal.classList.remove('hidden');
+    }
+
+    function renderShapContainer(containerId, items) {
+      const el = document.getElementById(containerId);
+      if (!el) return;
+      if (!items || items.length === 0) {
+        el.innerHTML = '<div class="text-text-muted italic text-[11px]">No SHAP attribution vector recorded.</div>';
+        return;
+      }
+      const maxAbs = Math.max(0.15, ...items.map(s => Math.abs(Number(s.shap_value || 0))));
+      el.innerHTML = items.map(s => {
+        const val = Number(s.shap_value || 0);
+        const isPos = val >= 0;
+        const pct = Math.min(100, Math.max(6, Math.round((Math.abs(val) / maxAbs) * 100)));
+        const signStr = `${isPos ? '+' : ''}${val.toFixed(3)}`;
+        const textCls = isPos ? 'text-status-critical' : 'text-status-benign';
+        const barCls = isPos ? 'bg-status-critical' : 'bg-status-benign';
+        return `
+          <div>
+            <div class="flex justify-between text-[11px] font-mono-code mb-0.5">
+              <span class="text-text-main truncate">${escapeHtml(s.feature)} <span class="text-text-muted">(${escapeHtml(s.value)})</span></span>
+              <span class="font-bold ${textCls} shrink-0">${signStr}</span>
+            </div>
+            <div class="w-full bg-bg-muted h-1.5 rounded-full overflow-hidden">
+              <div class="${barCls} h-full rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function fetchCbrMatchesForFlow(dur, fwd, bwd, iat) {
+      const container = document.getElementById('modal-cbr-container');
+      if (container) container.innerHTML = '<div class="text-text-muted italic font-mono-code text-[11px]">Querying CBR case memory...</div>';
+      try {
+        const res = await fetch(`${STATE.apiBase}/api/cbr/similar?duration=${encodeURIComponent(dur)}&fwd_pkts=${encodeURIComponent(fwd)}&bwd_std=${encodeURIComponent(bwd)}&iat=${encodeURIComponent(iat)}`);
+        if (res.ok) {
+          const data = await res.json();
+          renderCbrMatches(data.matches || []);
+        }
+      } catch (e) {
+        if (container) container.innerHTML = '<div class="text-text-muted italic font-mono-code text-[11px]">CBR memory unavailable.</div>';
+      }
+    }
+
+    function renderCbrMatches(matches) {
+      const container = document.getElementById('modal-cbr-container');
+      if (!container) return;
+      if (!matches || matches.length === 0) {
+        container.innerHTML = '<div class="text-text-muted italic font-mono-code text-[11px]">No similar historical cases yet.</div>';
+        return;
+      }
+      container.innerHTML = matches.map(m => {
+        const verdictCls = m.analyst_verdict === 'TRUE_POSITIVE'
+          ? 'bg-status-critical-bg text-status-critical border-status-critical-border'
+          : (m.analyst_verdict === 'FALSE_POSITIVE' ? 'bg-status-benign-bg text-status-benign border-status-benign-border' : 'bg-bg-muted text-text-muted border-border-default');
+        const simPct = (Number(m.similarity || 0) * 100).toFixed(1);
+        return `
+          <div class="p-2.5 rounded-lg bg-white border border-border-default flex flex-col gap-1">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-1.5 font-mono-code">
+                <span class="font-bold text-primary-container">${escapeHtml(m.case_id)}</span>
+                <span class="px-1.5 py-0.2 rounded bg-surface-container text-text-main text-[10px] font-bold">${escapeHtml(m.attack_type)}</span>
+                <span class="text-[10px] text-text-muted">${escapeHtml(m.mitre_id || '')} • Port ${escapeHtml(m.dst_port)}</span>
+              </div>
+              <div class="flex items-center gap-1.5 font-mono-code">
+                <span class="text-[10px] font-bold text-indigo-700">${simPct}% match</span>
+                <span class="px-1.5 py-0.2 rounded border text-[10px] font-bold ${verdictCls}">${escapeHtml(m.analyst_verdict)}</span>
+              </div>
+            </div>
+            <div class="text-[11px] text-text-muted">${escapeHtml(m.notes || '')}</div>
+          </div>
+        `;
+      }).join('');
     }
 
     function copyVerifyCmd() {
@@ -2270,10 +3021,13 @@
       const drawerBlockBtn = document.getElementById('drawer-block-btn');
 
       const safeIp = String(ip || '0.0.0.0').trim() || '0.0.0.0';
+      const dir = document.getElementById('modal-fw-direction')?.value || 'both';
       const isWin = typeof navigator !== 'undefined' && navigator.platform && navigator.platform.indexOf('Win') > -1;
-      const cmdStr = isWin 
-        ? `Command: netsh advfirewall firewall add rule name="AEGIS_Block_${safeIp.replace(/[^a-zA-Z0-9]/g, '_')}" dir=in action=block remoteip=${safeIp}`
-        : `Command: iptables -A INPUT -s ${safeIp} -j DROP`;
+      const cmdStr = isWin
+        ? `Command: netsh advfirewall firewall add rule name="AEGIS_Block_${safeIp.replace(/[^a-zA-Z0-9]/g, '_')}" dir=${dir} action=block remoteip=${safeIp}`
+        : (dir === 'both'
+          ? `Command: iptables -A INPUT -s ${safeIp} -j DROP && iptables -A OUTPUT -d ${safeIp} -j DROP`
+          : (dir === 'out' ? `Command: iptables -A OUTPUT -d ${safeIp} -j DROP` : `Command: iptables -A INPUT -s ${safeIp} -j DROP`));
 
       if (cmdPreview) {
         cmdPreview.innerText = cmdStr;
@@ -2347,7 +3101,9 @@
           })
         });
         if (res.ok) {
-          showToast(`Analyst feedback saved: ${verdict.replace('_', ' ')}`, 'benign');
+          showToast(`Analyst feedback saved to CBR & logs/feedback.csv: ${verdict.replace('_', ' ')}`, 'benign');
+          loadDossierAlerts();
+          fetchCbrMatchesForFlow(142, 24, 320, 0.4);
         } else {
           const d = await res.json();
           showToast(d.error || 'Could not save feedback', 'critical');
@@ -2364,6 +3120,7 @@
           const data = await res.json();
           FIREWALL_BLOCKED_IPS.clear();
           (data.rules || []).forEach(r => FIREWALL_BLOCKED_IPS.set(r.ip, r));
+          if (typeof renderFirewallRulesPanel === 'function') renderFirewallRulesPanel(data.rules || []);
         }
       } catch (e) {}
     }
@@ -2374,6 +3131,8 @@
 
       const isCurrentlyBlocked = FIREWALL_BLOCKED_IPS.has(ip);
       const endpoint = isCurrentlyBlocked ? '/api/firewall/unblock' : '/api/firewall/block';
+      const direction = document.getElementById('modal-fw-direction')?.value || 'both';
+      const ttlSeconds = parseInt(document.getElementById('modal-fw-ttl')?.value || '3600', 10);
 
       try {
         await ensureApiToken();
@@ -2382,7 +3141,9 @@
           headers: authHeaders(),
           body: JSON.stringify({
             ip: ip,
-            reason: `SOC Inspector (${CURRENT_INSPECTED_FLOW.isAttack ? 'Malicious Flow' : 'Manual Mitigation'})`
+            direction: direction,
+            ttl_seconds: ttlSeconds,
+            reason: `SOC Inspector (${CURRENT_INSPECTED_FLOW.isAttack ? (CURRENT_INSPECTED_FLOW.attackType || 'Malicious Flow') : 'Manual Mitigation'})`
           })
         });
         const data = await res.json();
@@ -2397,22 +3158,31 @@
         } else {
           FIREWALL_BLOCKED_IPS.set(ip, data);
           updateFirewallUI(ip, true);
-          showToast(`Firewall rule active for ${ip}: ${data.status_detail || 'Blocked'}`, 'critical');
+          showToast(`IPS rule active (${direction}, TTL ${ttlSeconds}s) for ${ip}: ${data.status_detail || 'Blocked'}`, 'critical');
         }
+        syncFirewallRules();
+        if (typeof loadFirewallAudit === 'function') loadFirewallAudit();
       } catch (e) {
         showToast(`Backend unreachable for firewall action on ${ip}`, 'critical');
       }
     }
 
-    function inspectRow(srcIp, srcPort, dstIp, dstPort, proto, isAttack, conf, appName = '') {
+    function inspectRow(srcIp, srcPort, dstIp, dstPort, proto, isAttack, conf, appName = '', extra = null) {
       CURRENT_INSPECTED_FLOW.srcIp = srcIp;
-      CURRENT_INSPECTED_FLOW.srcPort = srcPort;
+      CURRENT_INSPECTED_FLOW.srcPort = String(srcPort);
       CURRENT_INSPECTED_FLOW.dstIp = dstIp;
-      CURRENT_INSPECTED_FLOW.dstPort = dstPort;
+      CURRENT_INSPECTED_FLOW.dstPort = String(dstPort);
       CURRENT_INSPECTED_FLOW.proto = proto;
       CURRENT_INSPECTED_FLOW.isAttack = Boolean(isAttack);
       CURRENT_INSPECTED_FLOW.confidence = conf || (isAttack ? '99.8' : '99.4');
       CURRENT_INSPECTED_FLOW.appName = appName || (isAttack ? 'External Intrusion Threat' : 'Host Application');
+      CURRENT_INSPECTED_FLOW.attackType = extra?.attackType || extra?.attack_type || (isAttack ? 'MALICIOUS' : 'BENIGN');
+      CURRENT_INSPECTED_FLOW.detectionLayer = extra?.detectionLayer || extra?.detection_layer || 'LAYER2_SUPERVISED';
+      CURRENT_INSPECTED_FLOW.anomalyScore = extra?.anomalyScore ?? extra?.anomaly_score ?? (isAttack ? 0.78 : 0.11);
+      CURRENT_INSPECTED_FLOW.caseId = extra?.caseId || extra?.case_id || 'manual';
+      CURRENT_INSPECTED_FLOW.mitre = extra?.mitre || null;
+      CURRENT_INSPECTED_FLOW.shap = extra?.shap || extra?.shap_contributions || null;
+      CURRENT_INSPECTED_FLOW.cbrMatches = extra?.cbrMatches || extra?.cbr_matches || null;
 
       const drawerSrc = document.getElementById('drawer-src');
       if (drawerSrc) drawerSrc.innerText = `${srcIp}:${srcPort}`;
@@ -2422,11 +3192,17 @@
       if (drawerProto) drawerProto.innerText = `${proto} (Port ${dstPort})`;
       const drawerConf = document.getElementById('drawer-conf');
       if (drawerConf) drawerConf.innerText = `${CURRENT_INSPECTED_FLOW.confidence}%`;
-      
+      const drawerLM = document.getElementById('drawer-layer-mitre');
+      if (drawerLM) {
+        const lb = formatLayerLabel(CURRENT_INSPECTED_FLOW.detectionLayer);
+        const mid = CURRENT_INSPECTED_FLOW.mitre?.technique_id ? ` • ${CURRENT_INSPECTED_FLOW.mitre.technique_id}` : '';
+        drawerLM.innerText = `${lb.text}${mid}`;
+      }
+
       const tag = document.getElementById('drawer-tag');
       if (tag) {
         if (isAttack) {
-          tag.innerText = 'MALICIOUS INTRUSION';
+          tag.innerText = CURRENT_INSPECTED_FLOW.attackType || 'MALICIOUS INTRUSION';
           tag.className = 'px-2 py-0.5 rounded bg-status-critical-bg text-status-critical text-[10px] font-bold';
         } else {
           tag.innerText = 'BENIGN TRAFFIC';
@@ -2434,10 +3210,7 @@
         }
       }
 
-      // Update Firewall state in drawer
       updateFirewallUI(srcIp, FIREWALL_BLOCKED_IPS.has(srcIp));
-
-      // Open Modal
       populateAndOpenFlowInspectorModal();
       showToast(`Inspecting Flow Forensics: ${srcIp} -> ${dstIp}`, 'info');
     }
@@ -2536,42 +3309,44 @@
 
         if (res.ok) {
           const data = await res.json();
-          appendLog(`HTTP 200 OK: Backend evaluated ${data.simulated_count} flows through ensemble.`, 'text-status-benign font-bold');
+          appendLog(`HTTP 200 OK: Backend evaluated ${data.simulated_count} flows through 3-layer hybrid engine.`, 'text-status-benign font-bold');
           
           let attacksFound = 0;
+          let l1Count = 0;
+          let l2Count = 0;
+          let l3Count = 0;
           data.results.forEach(r => {
             const isAtt = r.predicted_label === 'ATTACK';
-            if (isAtt) attacksFound++;
+            if (isAtt) {
+              attacksFound++;
+              if (r.detection_layer === 'LAYER1_RULE') l1Count++;
+              else if (r.detection_layer === 'LAYER3_ZERODAY_ANOMALY') l3Count++;
+              else l2Count++;
+            }
 
             pushLiveStreamRow({
               is_attack: isAtt,
-              src_ip: isAtt ? `10.0.5.${Math.floor(Math.random() * 50) + 2}` : `192.168.1.${Math.floor(Math.random() * 200) + 10}`,
-              dst_ip: '172.16.0.4',
-              src_port: Math.floor(Math.random() * 50000) + 1024,
-              dst_port: isAtt ? 80 : 443,
-              confidence: r.confidence || 0.998
+              src_ip: r.flow_info?.src_ip || (isAtt ? `10.0.5.${Math.floor(Math.random() * 50) + 2}` : `192.168.1.${Math.floor(Math.random() * 200) + 10}`),
+              dst_ip: r.flow_info?.dst_ip || '172.16.0.4',
+              src_port: r.flow_info?.src_port || Math.floor(Math.random() * 50000) + 1024,
+              dst_port: r.flow_info?.dst_port ?? (isAtt ? 80 : 443),
+              protocol: STATE.currentPreset === 'pingofdeath' ? 'ICMP' : (r.flow_info?.protocol === 17 ? 'UDP' : 'TCP'),
+              confidence: r.confidence || 0.99,
+              attack_type: r.attack_type,
+              detection_layer: r.detection_layer,
+              anomaly_score: r.anomaly_score,
+              case_id: r.case_id,
+              mitre: r.mitre,
+              shap_contributions: r.shap_contributions,
+              cbr_matches: r.cbr_matches
             });
-
-            if (isAtt) {
-              STATE.recentAlerts.unshift({
-                timestamp: new Date().toTimeString().split(' ')[0],
-                src_ip: `10.0.5.${Math.floor(Math.random() * 50) + 2}`,
-                dst_ip: '172.16.0.4',
-                src_port: Math.floor(Math.random() * 50000) + 1024,
-                dst_port: 80,
-                protocol: 'TCP',
-                confidence: r.confidence || 0.998,
-                model: 'XGBoost',
-                category: STATE.currentPreset.toUpperCase()
-              });
-            }
           });
 
-          appendLog(`CONSENSUS: ${attacksFound}/${data.simulated_count} flows flagged as MALICIOUS (Recalibrated alert engine).`, 'text-status-critical font-bold');
-          STATE.threatCount += attacksFound;
-          STATE.totalFlows += data.simulated_count;
-          updateKpis();
-          showToast(`🚨 Attack Burst Detected: ${attacksFound} malicious flows flagged!`, 'critical');
+          const sampleMitre = data.results.find(r => r.mitre)?.mitre;
+          appendLog(`HYBRID FUSION: ${attacksFound}/${data.simulated_count} flagged | L1 Rules: ${l1Count}, L2 Ensemble: ${l2Count}, L3 Zero-Day GMM: ${l3Count}${sampleMitre ? ` | MITRE ${sampleMitre.technique_id}` : ''}`, attacksFound > 0 ? 'text-status-critical font-bold' : 'text-status-benign');
+          pollBackend();
+          loadDossierAlerts();
+          showToast(attacksFound > 0 ? `Attack Burst Detected: ${attacksFound} flows flagged (L1:${l1Count} L2:${l2Count} L3:${l3Count})` : `Benign burst verified: 0 false alarms`, attacksFound > 0 ? 'critical' : 'benign');
         } else {
           fallbackSimulate(count);
         }
@@ -2580,6 +3355,40 @@
       } finally {
         btn.disabled = false;
         btn.innerHTML = `<span class="material-symbols-outlined text-sm">rocket_launch</span><span>Launch Synthetic Attack Burst</span>`;
+      }
+    }
+
+    async function runAdversarialEvaluation() {
+      const jitter = parseInt(document.getElementById('adv-jitter-slider')?.value || '30', 10);
+      const padding = parseInt(document.getElementById('adv-padding-slider')?.value || '25', 10);
+      const btn = document.getElementById('adv-run-btn');
+      const statusEl = document.getElementById('adv-status-summary');
+      if (btn) btn.disabled = true;
+      if (statusEl) statusEl.innerText = 'Running adversarial perturbation check...';
+      appendLog(`ADVERSARIAL CHECK: Jitter=${jitter}%, Padding=${padding}% (40 perturbed flows)...`, 'text-amber-300');
+
+      try {
+        const res = await fetch(`${STATE.apiBase}/api/evaluate/adversarial`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ timing_jitter_pct: jitter, padding_pct: padding, samples: 40 })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const grid = document.getElementById('adv-results-grid');
+          if (grid) grid.classList.remove('hidden');
+          document.getElementById('adv-hyb-clean').innerText = `${(data.hybrid_v2.clean_detection_rate * 100).toFixed(1)}%`;
+          document.getElementById('adv-hyb-pert').innerText = `${(data.hybrid_v2.perturbed_detection_rate * 100).toFixed(1)}%`;
+          document.getElementById('adv-hyb-drop').innerText = `-${data.hybrid_v2.evasion_drop_pct}%`;
+          document.getElementById('adv-sup-drop').innerText = `-${data.supervised_only.evasion_drop_pct}%`;
+          if (statusEl) statusEl.innerText = `Evaluated ${data.samples_tested} perturbed attacks`;
+          appendLog(`ROBUSTNESS RESULT: Hybrid v2 drop -${data.hybrid_v2.evasion_drop_pct}% vs Supervised-Only drop -${data.supervised_only.evasion_drop_pct}% (L3 GMM cushions evasion).`, 'text-status-benign font-bold');
+          showToast('Adversarial robustness test complete.', 'benign');
+        }
+      } catch (e) {
+        appendLog(`ADVERSARIAL ERROR: ${e.message}`, 'text-status-critical');
+      } finally {
+        if (btn) btn.disabled = false;
       }
     }
 
@@ -2692,14 +3501,14 @@
 
     const DEFAULT_XAI_PROFILES = {
       all: {
-        title: 'Ensemble Consensus Engine (XGB + RF + Ada)',
+        title: 'Ensemble Consensus Engine (XGB + RF + Extra Trees)',
         badge: 'ALL 3 MODELS ACTIVE',
         badgeClass: 'bg-primary-container text-white',
-        desc: 'Soft probability weighted consensus (45% XGBoost + 35% Random Forest + 20% AdaBoost) trained on CICIDS2017 benchmark dataset.',
+        desc: 'Calibrated soft-voting ensemble (45% XGBoost + 30% Random Forest + 25% Extra Trees) trained on CICIDS2017 benchmark dataset.',
         icon: 'hub',
         acc: '99.56%',
         f1: '0.9956',
-        weight: '100% (45%/35%/20%)',
+        weight: '100% (45%/30%/25%)',
         features: [
           { name: 'Packet Length Variance', importance: 0.2850, percentage: 28.5, bar_width: 100 },
           { name: 'Bwd Packet Length Std', importance: 0.1680, percentage: 16.8, bar_width: 84.5 },
@@ -2743,7 +3552,7 @@
         icon: 'forest',
         acc: '99.49%',
         f1: '0.9949',
-        weight: '35% Ensemble Weight',
+        weight: '30% Ensemble Weight',
         features: [
           { name: 'Packet Length Variance', importance: 0.1148, percentage: 11.5, bar_width: 100 },
           { name: 'Packet Length Mean', importance: 0.0802, percentage: 8.0, bar_width: 69.8 },
@@ -2803,6 +3612,77 @@
         console.warn('Backend explainability API using local profiles:', e);
       }
       renderXaiModelView();
+      loadXaiRulesAndDrift();
+    }
+
+    async function loadXaiRulesAndDrift() {
+      try {
+        const [rulesRes, driftRes] = await Promise.all([
+          fetch(`${STATE.apiBase}/api/rules/tree`),
+          fetch(`${STATE.apiBase}/api/drift/status`)
+        ]);
+        if (rulesRes.ok) {
+          const rData = await rulesRes.json();
+          const container = document.getElementById('xai-rules-list');
+          if (container) {
+            container.innerHTML = (rData.rules || []).map(r => `
+              <div class="p-3 rounded-lg bg-bg-muted/70 border border-border-default space-y-1">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <div class="flex items-center gap-1.5">
+                    <span class="px-1.5 py-0.2 rounded bg-primary-container text-white text-[10px] font-bold">${escapeHtml(r.id)}</span>
+                    <span class="font-bold text-text-main">${escapeHtml(r.name)}</span>
+                    <span class="text-[10px] text-primary-container font-semibold">${escapeHtml(r.mitre_id)}</span>
+                  </div>
+                  <span class="text-[10px] text-text-muted">Precision: <strong class="text-status-benign">${(r.tree_precision * 100).toFixed(1)}%</strong> • Support: ${Number(r.tree_support).toLocaleString()}</span>
+                </div>
+                <div class="text-[11px] text-text-body bg-white p-2 rounded border border-border-default/80">${escapeHtml(r.human_readable)}</div>
+                <details class="text-[10px] text-text-muted">
+                  <summary class="cursor-pointer hover:text-primary-container font-semibold">View Suricata Rule</summary>
+                  <pre class="mt-1 p-2 rounded bg-[#0B1120] text-emerald-300 overflow-x-auto whitespace-pre-wrap">${escapeHtml(r.suricata)}</pre>
+                </details>
+              </div>
+            `).join('');
+          }
+        }
+        if (driftRes.ok) {
+          const d = await driftRes.json();
+          const pill = document.getElementById('xai-drift-status-pill');
+          if (pill) {
+            pill.innerText = d.status || 'STABLE';
+            pill.className = d.status === 'SIGNIFICANT_DRIFT'
+              ? 'px-2 py-0.5 rounded bg-status-critical-bg text-status-critical text-[10px] font-bold font-mono-code'
+              : (d.status === 'MODERATE_DRIFT'
+                ? 'px-2 py-0.5 rounded bg-status-warning-bg text-status-warning text-[10px] font-bold font-mono-code'
+                : 'px-2 py-0.5 rounded bg-status-benign-bg text-status-benign text-[10px] font-bold font-mono-code');
+          }
+          const psiEl = document.getElementById('xai-drift-psi');
+          if (psiEl) psiEl.innerText = Number(d.psi_score || 0).toFixed(4);
+          const baseEl = document.getElementById('xai-drift-base');
+          if (baseEl) baseEl.innerText = Number(d.baseline_samples || 4000).toLocaleString();
+          const winEl = document.getElementById('xai-drift-win');
+          if (winEl) winEl.innerText = Number(d.window_samples || 0).toLocaleString();
+
+          const bars = document.getElementById('xai-drift-bars');
+          if (bars && d.per_feature_psi) {
+            bars.innerHTML = Object.entries(d.per_feature_psi).map(([feat, val]) => {
+              const num = Number(val || 0);
+              const pct = Math.min(100, Math.max(4, Math.round((num / 0.35) * 100)));
+              const barCls = num >= 0.25 ? 'bg-status-critical' : (num >= 0.10 ? 'bg-status-warning' : 'bg-status-benign');
+              return `
+                <div>
+                  <div class="flex justify-between text-[11px] mb-0.5">
+                    <span class="text-text-main">${escapeHtml(feat)}</span>
+                    <span class="font-bold">${num.toFixed(4)}</span>
+                  </div>
+                  <div class="w-full bg-bg-muted h-1.5 rounded-full overflow-hidden">
+                    <div class="${barCls} h-full rounded-full" style="width:${pct}%"></div>
+                  </div>
+                </div>
+              `;
+            }).join('');
+          }
+        }
+      } catch (e) {}
     }
 
     function selectXaiModel(modelKey) {
@@ -2872,7 +3752,7 @@
 
       (features || []).forEach((f, idx) => {
         const num = String(idx + 1).padStart(2, '0');
-        const barColor = (CURRENT_XAI_MODEL === 'xgboost') ? 'bg-primary-container' : (CURRENT_XAI_MODEL === 'random_forest' ? 'bg-emerald-600' : (CURRENT_XAI_MODEL === 'adaboost' ? 'bg-amber-600' : 'bg-primary-container'));
+        const barColor = (CURRENT_XAI_MODEL === 'xgboost') ? 'bg-primary-container' : (CURRENT_XAI_MODEL === 'random_forest' ? 'bg-emerald-600' : (CURRENT_XAI_MODEL === 'extra_trees' ? 'bg-amber-600' : 'bg-primary-container'));
         
         const row = document.createElement('div');
         row.className = 'flex flex-col gap-1 text-xs font-mono-code';
@@ -2893,7 +3773,7 @@
     }
 
     async function switchActiveProductionModel() {
-      const target = (CURRENT_XAI_MODEL === 'all') ? 'xgboost' : CURRENT_XAI_MODEL;
+      const target = (CURRENT_XAI_MODEL === 'all') ? 'ensemble' : CURRENT_XAI_MODEL;
       showToast(`Switching active engine to: ${target.toUpperCase()}...`, 'info');
       try {
         const apiBase = STATE.apiBase || (window.AEGIS_CONFIG && window.AEGIS_CONFIG.apiBase) || window.location.origin;
@@ -2905,18 +3785,18 @@
         });
         if (resp.ok) {
           const res = await resp.json();
-          showToast(`Active production model successfully switched to: ${res.active_model.toUpperCase()}!`, 'benign');
-          const champBadge = document.getElementById('xai-active-champion-badge');
-          if (champBadge) champBadge.innerText = `${target.toUpperCase()} (Active Production)`;
+          showToast(`Active production model switched to: ${res.model_class || res.active_model.toUpperCase()}!`, 'benign');
+          pollBackend();
         } else {
-          showToast(`Switched active local preference to: ${target.toUpperCase()}`, 'benign');
+          showToast(`Could not switch active model.`, 'critical');
         }
       } catch (e) {
-        showToast(`Switched active local preference to: ${target.toUpperCase()}`, 'benign');
+        showToast(`Backend unreachable for model switch.`, 'critical');
       }
     }
 
-    // --- Interactive XAI What-If Predictor ---
+    // --- Interactive XAI What-If Predictor (with live Backend Calibrated Consensus + L3 GMM-EM) ---
+    let WHATIF_DEBOUNCE = null;
     function updateWhatIf() {
       const dur = parseFloat(document.getElementById('slider-dur').value);
       const fwd = parseFloat(document.getElementById('slider-fwd').value);
@@ -2928,51 +3808,61 @@
       document.getElementById('bwd-val').innerText = `${bwd}`;
       document.getElementById('iat-val').innerText = `${iat} ms`;
 
-      // Multi-Model real calculations based on CICIDS2017 learned feature spaces
-      let threatXgb = 0.0;
-      if (bwd > 200) threatXgb += 0.42;
-      else threatXgb += (bwd / 200) * 0.20;
-      if (iat < 2.0) threatXgb += 0.38;
-      else threatXgb += Math.max(0, (10 - iat) / 10) * 0.15;
-      if (fwd > 20 && dur < 500) threatXgb += 0.20;
+      // Immediate client preview (45% XGB, 30% RF, 25% Extra Trees)
+      let threatXgb = (bwd > 200 ? 0.42 : (bwd / 200) * 0.20) + (iat < 2.0 ? 0.38 : Math.max(0, (10 - iat) / 10) * 0.15) + (fwd > 20 && dur < 500 ? 0.20 : 0);
       threatXgb = Math.min(0.999, Math.max(0.012, threatXgb));
-
-      let threatRf = 0.0;
-      if (bwd > 220) threatRf += 0.38;
-      else threatRf += (bwd / 220) * 0.22;
-      if (iat < 2.5) threatRf += 0.32;
-      else threatRf += Math.max(0, (10 - iat) / 10) * 0.16;
-      if (fwd > 18) threatRf += 0.25;
+      let threatRf = (bwd > 220 ? 0.38 : (bwd / 220) * 0.22) + (iat < 2.5 ? 0.32 : Math.max(0, (10 - iat) / 10) * 0.16) + (fwd > 18 ? 0.25 : 0);
       threatRf = Math.min(0.999, Math.max(0.015, threatRf));
+      let threatEt = (bwd > 250 ? 0.35 : (bwd / 250) * 0.18) + (iat < 1.5 ? 0.35 : Math.max(0, (8 - iat) / 8) * 0.14) + (fwd > 25 ? 0.22 : 0);
+      threatEt = Math.min(0.995, Math.max(0.020, threatEt));
 
-      let threatAda = 0.0;
-      if (bwd > 250) threatAda += 0.35;
-      else threatAda += (bwd / 250) * 0.18;
-      if (iat < 1.5) threatAda += 0.35;
-      else threatAda += Math.max(0, (8 - iat) / 8) * 0.14;
-      if (fwd > 25) threatAda += 0.22;
-      threatAda = Math.min(0.995, Math.max(0.020, threatAda));
+      const consensusThreat = (threatXgb * 0.45) + (threatRf * 0.30) + (threatEt * 0.25);
+      applyWhatIfDisplay(threatXgb, threatRf, threatEt, consensusThreat, null);
 
-      // Weighted ensemble consensus (45% XGB, 35% RF, 20% Ada)
-      const consensusThreat = (threatXgb * 0.45) + (threatRf * 0.35) + (threatAda * 0.20);
+      clearTimeout(WHATIF_DEBOUNCE);
+      WHATIF_DEBOUNCE = setTimeout(async () => {
+        try {
+          const res = await fetch(`${STATE.apiBase}/api/explain/whatif`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              flow_duration: dur,
+              total_fwd_packets: fwd,
+              bwd_packet_length_std: bwd,
+              flow_iat_mean: iat
+            })
+          });
+          if (res.ok) {
+            const d = await res.json();
+            applyWhatIfDisplay(
+              d.models?.xgboost?.probability ?? threatXgb,
+              d.models?.random_forest?.probability ?? threatRf,
+              d.models?.extra_trees?.probability ?? threatEt,
+              d.consensus?.probability ?? consensusThreat,
+              d.anomaly || null
+            );
+          }
+        } catch (e) {}
+      }, 120);
+    }
 
+    function applyWhatIfDisplay(threatXgb, threatRf, threatEt, consensusThreat, anomaly) {
       document.getElementById('prob-xgb').innerText = `${(threatXgb * 100).toFixed(1)}%`;
       document.getElementById('prob-rf').innerText = `${(threatRf * 100).toFixed(1)}%`;
-      document.getElementById('prob-ada').innerText = `${(threatAda * 100).toFixed(1)}%`;
+      document.getElementById('prob-ada').innerText = `${(threatEt * 100).toFixed(1)}%`;
 
-      // Determine active threat score according to selected model tab
+      const l3El = document.getElementById('whatif-l3-score');
+      if (l3El && anomaly) {
+        const pct = (Number(anomaly.anomaly_score || 0) * 100).toFixed(1);
+        l3El.innerText = anomaly.is_zero_day_candidate ? `${pct}% (ZERO-DAY CANDIDATE)` : `${pct}% (NLL ${anomaly.gmm_neg_log_likelihood})`;
+        l3El.className = anomaly.is_zero_day_candidate ? 'font-bold text-status-critical' : 'font-bold text-purple-700';
+      }
+
       let activeThreat = consensusThreat;
       let activePrefix = 'CONSENSUS';
-      if (CURRENT_XAI_MODEL === 'xgboost') {
-        activeThreat = threatXgb;
-        activePrefix = 'XGBOOST';
-      } else if (CURRENT_XAI_MODEL === 'random_forest') {
-        activeThreat = threatRf;
-        activePrefix = 'RANDOM FOREST';
-      } else if (CURRENT_XAI_MODEL === 'extra_trees') {
-        activeThreat = threatAda;
-        activePrefix = 'EXTRA TREES';
-      }
+      if (CURRENT_XAI_MODEL === 'xgboost') { activeThreat = threatXgb; activePrefix = 'XGBOOST'; }
+      else if (CURRENT_XAI_MODEL === 'random_forest') { activeThreat = threatRf; activePrefix = 'RANDOM FOREST'; }
+      else if (CURRENT_XAI_MODEL === 'extra_trees') { activeThreat = threatEt; activePrefix = 'EXTRA TREES'; }
 
       const confPercent = (activeThreat * 100).toFixed(1);
       document.getElementById('whatif-confidence').innerText = `${confPercent}%`;
@@ -2983,7 +3873,14 @@
       const label = document.getElementById('whatif-label');
       const sub = document.getElementById('whatif-sub');
 
-      if (activeThreat >= 0.70) {
+      if (anomaly && anomaly.is_zero_day_candidate) {
+        card.className = 'lg:col-span-5 bg-purple-50 p-5 rounded-xl shadow-sm border border-purple-300 flex flex-col gap-4';
+        icon.innerText = 'blur_on';
+        icon.className = 'material-symbols-outlined text-purple-700 text-2xl';
+        label.innerText = 'L3 ZERO-DAY ANOMALY CANDIDATE';
+        label.className = 'text-lg font-bold text-purple-700';
+        sub.innerText = 'Supervised score is low, but Layer 3 GMM-EM + Isolation Forest flagged high statistical deviation from benign baseline.';
+      } else if (activeThreat >= 0.70) {
         card.className = 'lg:col-span-5 bg-status-critical-bg p-5 rounded-xl shadow-sm border border-status-critical-border flex flex-col gap-4';
         icon.innerText = 'dangerous';
         icon.className = 'material-symbols-outlined text-status-critical text-2xl';
@@ -3070,66 +3967,220 @@
       });
     }
 
-    // --- Threat Dossier Log Table & Filters ---
+    // --- Threat Dossier Log Table, Grouped Incidents & Filters ---
+    function setDossierMode(mode) {
+      STATE.dossierMode = mode;
+      const btnInc = document.getElementById('dossier-mode-incidents');
+      const btnAl = document.getElementById('dossier-mode-alerts');
+      if (btnInc && btnAl) {
+        if (mode === 'incidents') {
+          btnInc.className = 'px-3 py-1 rounded-md text-xs font-bold bg-primary-container text-white shadow-xs transition-all';
+          btnAl.className = 'px-3 py-1 rounded-md text-xs font-bold text-text-muted hover:text-text-main transition-all';
+        } else {
+          btnAl.className = 'px-3 py-1 rounded-md text-xs font-bold bg-primary-container text-white shadow-xs transition-all';
+          btnInc.className = 'px-3 py-1 rounded-md text-xs font-bold text-text-muted hover:text-text-main transition-all';
+        }
+      }
+      renderCurrentDossierView();
+    }
+
     async function loadDossierAlerts() {
       const tbody = document.getElementById('dossier-table-body');
       if (!tbody) return;
 
-      tbody.innerHTML = '';
       try {
-        const res = await fetch(`${STATE.apiBase}/alerts?limit=50`);
-        if (res.ok) {
-          const data = await res.json();
+        const [alertsRes, incRes] = await Promise.all([
+          fetch(`${STATE.apiBase}/alerts?limit=100`),
+          fetch(`${STATE.apiBase}/api/incidents`)
+        ]);
+        if (alertsRes.ok) {
+          const data = await alertsRes.json();
           STATE.recentAlerts = data.alerts || [];
         }
-      } catch (err) {
-        // Mock default alerts if backend is offline
-        STATE.recentAlerts = [
-          { timestamp: '18:50:12', src_ip: '192.168.1.105', dst_ip: '10.0.0.1', src_port: 49152, dst_port: 80, protocol: 'TCP', confidence: 0.998, model: 'XGBoost', category: 'Portscan' },
-          { timestamp: '18:49:58', src_ip: '10.0.5.24', dst_ip: '172.16.0.4', src_port: 52140, dst_port: 443, protocol: 'TCP', confidence: 0.994, model: 'Random Forest', category: 'DoS Hulk' },
-          { timestamp: '18:48:30', src_ip: '185.220.101.5', dst_ip: '10.0.0.2', src_port: 60231, dst_port: 22, protocol: 'TCP', confidence: 0.985, model: 'XGBoost', category: 'SSH Brute Force' },
-          { timestamp: '18:45:10', src_ip: '192.168.1.200', dst_ip: '10.0.0.1', src_port: 54120, dst_port: 8080, protocol: 'TCP', confidence: 0.972, model: 'AdaBoost', category: 'Web Attack SQLi' }
-        ];
+        if (incRes.ok) {
+          const incData = await incRes.json();
+          STATE.incidents = incData.incidents || [];
+        }
+      } catch (err) {}
+
+      const incCountEl = document.getElementById('dossier-incidents-count');
+      if (incCountEl) incCountEl.innerText = String(STATE.incidents.length);
+      const alCountEl = document.getElementById('dossier-alerts-count');
+      if (alCountEl) alCountEl.innerText = String(STATE.recentAlerts.length);
+
+      renderCurrentDossierView();
+    }
+
+    function renderCurrentDossierView() {
+      const q = (document.getElementById('dossier-search')?.value || '').toLowerCase().trim();
+      const sev = STATE.dossierSeverity || 'ALL';
+
+      const sourceList = STATE.dossierMode === 'incidents' ? STATE.incidents : STATE.recentAlerts;
+      const filtered = sourceList.filter(item => {
+        const itemSev = String(item.severity || 'HIGH').toUpperCase();
+        const matchesSev = sev === 'ALL' || itemSev === sev;
+        if (!matchesSev) return false;
+        if (!q) return true;
+        const hay = [
+          item.incident_id, item.case_id, item.src_ip, item.dst_ip,
+          item.attack_type, item.category, item.model, item.detection_layer,
+          item.mitre?.technique_id, item.mitre?.technique_name, item.analyst_verdict
+        ].filter(Boolean).join(' ').toLowerCase();
+        return hay.includes(q);
+      });
+
+      if (STATE.dossierMode === 'incidents') {
+        renderIncidentRows(filtered);
+      } else {
+        renderDossierRows(filtered);
+      }
+    }
+
+    function severityPillHtml(sev) {
+      const s = String(sev || 'HIGH').toUpperCase();
+      if (s === 'CRITICAL') return '<span class="px-2 py-0.5 rounded bg-status-critical-bg text-status-critical border border-status-critical-border font-bold text-[10px]">CRITICAL</span>';
+      if (s === 'HIGH') return '<span class="px-2 py-0.5 rounded bg-status-warning-bg text-status-warning border border-status-warning-border font-bold text-[10px]">HIGH</span>';
+      return '<span class="px-2 py-0.5 rounded bg-status-info-bg text-status-info border border-status-info-border font-bold text-[10px]">MEDIUM</span>';
+    }
+
+    function verdictPillHtml(v) {
+      if (v === 'TRUE_POSITIVE') return '<span class="px-1.5 py-0.2 rounded bg-status-critical-bg text-status-critical text-[10px] font-bold">TP CONFIRMED</span>';
+      if (v === 'FALSE_POSITIVE') return '<span class="px-1.5 py-0.2 rounded bg-status-benign-bg text-status-benign text-[10px] font-bold">FP DISMISSED</span>';
+      return '<span class="px-1.5 py-0.2 rounded bg-bg-muted text-text-muted text-[10px]">UNVERIFIED</span>';
+    }
+
+    function inspectDossierItem(idx, isIncident) {
+      const list = isIncident ? STATE.incidents : STATE.recentAlerts;
+      const item = list[idx];
+      if (!item) return;
+      const confVal = ((item.max_confidence ?? item.confidence ?? 0.99) * 100).toFixed(1);
+      inspectRow(
+        item.src_ip,
+        item.src_port || 49152,
+        item.dst_ip,
+        item.dst_port || 80,
+        item.protocol || 'TCP',
+        true,
+        confVal,
+        `Intrusion Alert: ${item.attack_type || item.category || 'Threat'}`,
+        {
+          attackType: item.attack_type || item.category,
+          detectionLayer: item.detection_layer,
+          anomalyScore: item.anomaly_score,
+          caseId: item.case_id || item.incident_id,
+          mitre: item.mitre,
+          shap: item.shap_contributions,
+          cbrMatches: item.cbr_matches
+        }
+      );
+    }
+
+    function renderIncidentRows(incidents) {
+      const tbody = document.getElementById('dossier-table-body');
+      tbody.innerHTML = '';
+      if (!incidents || incidents.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" class="p-6 text-center text-text-muted">No grouped incidents matching current filters. Run a simulation burst or monitor live traffic.</td></tr>';
+        return;
       }
 
-      renderDossierRows(STATE.recentAlerts);
+      incidents.forEach((inc) => {
+        const origIdx = STATE.incidents.indexOf(inc);
+        const lb = formatLayerLabel(inc.detection_layer);
+        const mitreId = inc.mitre?.technique_id || 'T1046';
+        const mitreUrl = inc.mitre?.url || `https://attack.mitre.org/techniques/${mitreId}/`;
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-bg-muted transition-colors';
+        tr.innerHTML = `
+          <td class="p-3">
+            <div class="flex items-center gap-1.5">
+              <span class="font-bold text-primary-container">${escapeHtml(inc.incident_id)}</span>
+              <span class="px-1.5 py-0.2 rounded-full bg-status-critical text-white text-[10px] font-bold">${inc.count}x</span>
+            </div>
+            <div class="text-[10px] text-text-muted">${escapeHtml((inc.first_seen || '').slice(11, 19))} &rarr; ${escapeHtml((inc.last_seen || '').slice(11, 19))}</div>
+          </td>
+          <td class="p-3 font-semibold text-status-critical">${escapeHtml(inc.src_ip)}</td>
+          <td class="p-3 text-text-main">${escapeHtml(inc.dst_ip)}:${escapeHtml(inc.dst_port || 80)}</td>
+          <td class="p-3">
+            <div class="flex flex-col gap-0.5">
+              <span class="px-2 py-0.5 rounded bg-status-critical-bg text-status-critical font-bold text-[11px] w-fit">${escapeHtml(inc.attack_type || 'MALICIOUS')}</span>
+              <a href="${mitreUrl}" target="_blank" rel="noopener noreferrer" class="text-[10px] text-primary-container hover:underline font-semibold">${escapeHtml(mitreId)} • ${escapeHtml(inc.mitre?.technique_name || 'ATT&CK')}</a>
+            </div>
+          </td>
+          <td class="p-3">
+            <div class="flex flex-col gap-1">
+              <span class="px-1.5 py-0.2 rounded text-[10px] font-bold w-fit ${lb.cls}">${lb.text}</span>
+              ${verdictPillHtml(inc.analyst_verdict)}
+            </div>
+          </td>
+          <td class="p-3">${severityPillHtml(inc.severity)}</td>
+          <td class="p-3 font-bold text-status-critical">${((inc.max_confidence || 0.99) * 100).toFixed(1)}%</td>
+          <td class="p-3 text-right">
+            <div class="flex items-center justify-end gap-1.5 flex-nowrap">
+              <button onclick="inspectDossierItem(${origIdx}, true)" class="px-2.5 py-1 rounded bg-surface-container hover:bg-primary-container hover:text-white text-primary-container font-semibold text-xs transition-colors flex items-center gap-1 cursor-pointer" type="button">
+                <span class="material-symbols-outlined text-xs">policy</span>
+                <span>Inspect</span>
+              </button>
+              <button onclick="inspectDossierItem(${origIdx}, true); toggleFirewallBlockForCurrentFlow();" class="px-2.5 py-1 rounded bg-status-critical-bg text-status-critical font-bold hover:bg-status-critical hover:text-white transition-all text-xs flex items-center gap-1 cursor-pointer" type="button">
+                <span class="material-symbols-outlined text-xs">shield_with_heart</span>
+                <span>Block</span>
+              </button>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
     }
 
     function renderDossierRows(alerts) {
       const tbody = document.getElementById('dossier-table-body');
       tbody.innerHTML = '';
 
-      if (alerts.length === 0) {
+      if (!alerts || alerts.length === 0) {
         tbody.innerHTML = '<tr><td colspan="8" class="p-6 text-center text-text-muted">No security alerts matching current filters. Perimeter secure.</td></tr>';
         return;
       }
 
-      alerts.forEach(a => {
+      alerts.forEach((a) => {
+        const origIdx = STATE.recentAlerts.indexOf(a);
+        const lb = formatLayerLabel(a.detection_layer);
+        const mitreId = a.mitre?.technique_id || 'T1046';
+        const mitreUrl = a.mitre?.url || `https://attack.mitre.org/techniques/${mitreId}/`;
         const tr = document.createElement('tr');
         tr.className = 'hover:bg-bg-muted transition-colors';
         tr.innerHTML = `
-          <td class="p-3 text-text-muted">${a.timestamp || 'Recent'}</td>
-          <td class="p-3 font-semibold text-status-critical">${a.src_ip}</td>
-          <td class="p-3 text-text-main">${a.dst_ip}</td>
-          <td class="p-3">${a.protocol || 'TCP'} : ${a.dst_port || 80}</td>
-          <td class="p-3"><span class="px-2 py-0.5 rounded bg-status-critical-bg text-status-critical font-bold text-[11px]">${a.category || 'MALICIOUS'}</span></td>
-          <td class="p-3 text-primary-container font-semibold">${a.model || 'XGBoost'}</td>
+          <td class="p-3 text-text-muted">
+            <div>${escapeHtml((a.timestamp || 'Recent').replace('T', ' ').slice(0, 19))}</div>
+            <div class="text-[10px] text-primary-container font-semibold">${escapeHtml(a.case_id || '')}</div>
+          </td>
+          <td class="p-3 font-semibold text-status-critical">${escapeHtml(a.src_ip)}</td>
+          <td class="p-3 text-text-main">${escapeHtml(a.dst_ip)}:${escapeHtml(a.dst_port || 80)}</td>
+          <td class="p-3">
+            <div class="flex flex-col gap-0.5">
+              <span class="px-2 py-0.5 rounded bg-status-critical-bg text-status-critical font-bold text-[11px] w-fit">${escapeHtml(a.category || a.attack_type || 'MALICIOUS')}</span>
+              <a href="${mitreUrl}" target="_blank" rel="noopener noreferrer" class="text-[10px] text-primary-container hover:underline font-semibold">${escapeHtml(mitreId)} • ${escapeHtml(a.mitre?.technique_name || 'ATT&CK')}</a>
+            </div>
+          </td>
+          <td class="p-3">
+            <div class="flex flex-col gap-1">
+              <span class="px-1.5 py-0.2 rounded text-[10px] font-bold w-fit ${lb.cls}">${lb.text}</span>
+              ${verdictPillHtml(a.analyst_verdict)}
+            </div>
+          </td>
+          <td class="p-3">${severityPillHtml(a.severity)}</td>
           <td class="p-3 font-bold text-status-critical">${((a.confidence || 0.99) * 100).toFixed(1)}%</td>
           <td class="p-3 text-right">
             <div class="flex items-center justify-end gap-1.5 flex-nowrap">
-              <a href="https://www.virustotal.com/gui/ip-address/${a.src_ip}" target="_blank" rel="noopener noreferrer" class="px-1.5 py-0.5 rounded bg-bg-muted hover:bg-indigo-600 hover:text-white text-text-muted text-[10px] font-bold border border-border-default transition-all" title="VirusTotal Check">VT</a>
-              <a href="https://www.abuseipdb.com/check/${a.src_ip}" target="_blank" rel="noopener noreferrer" class="px-1.5 py-0.5 rounded bg-bg-muted hover:bg-amber-600 hover:text-white text-text-muted text-[10px] font-bold border border-border-default transition-all" title="AbuseIPDB Check">Abuse</a>
-              <button onclick="inspectRow('${a.src_ip}', '${a.src_port || 49152}', '${a.dst_ip}', '${a.dst_port || 80}', '${a.protocol || 'TCP'}', true, '${((a.confidence || 0.99) * 100).toFixed(1)}', 'Intrusion Alert: ${a.category || 'Threat'}'); runLiveSourceProbe('${a.src_ip}', '${a.dst_port || 80}');" class="px-2 py-1 rounded bg-bg-muted hover:bg-surface-container text-primary-container font-semibold text-xs border border-border-default transition-colors flex items-center gap-1 cursor-pointer" type="button" title="View Source & Probe">
+              <button onclick="inspectDossierItem(${origIdx}, false); runLiveSourceProbe('${a.src_ip}', '${a.dst_port || 80}');" class="px-2 py-1 rounded bg-bg-muted hover:bg-surface-container text-primary-container font-semibold text-xs border border-border-default transition-colors flex items-center gap-1 cursor-pointer" type="button" title="View Source & Probe">
                 <span class="material-symbols-outlined text-xs">code</span>
                 <span>Source</span>
               </button>
-              <button onclick="inspectRow('${a.src_ip}', '${a.src_port || 49152}', '${a.dst_ip}', '${a.dst_port || 80}', '${a.protocol || 'TCP'}', true, '${((a.confidence || 0.99) * 100).toFixed(1)}', 'Intrusion Alert: ${a.category || 'Threat'}')" class="px-2.5 py-1 rounded bg-surface-container hover:bg-primary-container hover:text-white text-primary-container font-semibold text-xs transition-colors flex items-center gap-1 cursor-pointer" type="button">
+              <button onclick="inspectDossierItem(${origIdx}, false)" class="px-2.5 py-1 rounded bg-surface-container hover:bg-primary-container hover:text-white text-primary-container font-semibold text-xs transition-colors flex items-center gap-1 cursor-pointer" type="button">
                 <span class="material-symbols-outlined text-xs">policy</span>
                 <span>Inspect</span>
               </button>
-              <button onclick="inspectRow('${a.src_ip}', '${a.src_port || 49152}', '${a.dst_ip}', '${a.dst_port || 80}', '${a.protocol || 'TCP'}', true, '${((a.confidence || 0.99) * 100).toFixed(1)}', 'Intrusion Alert: ${a.category || 'Threat'}'); toggleFirewallBlockForCurrentFlow();" class="px-2.5 py-1 rounded bg-status-critical-bg text-status-critical font-bold hover:bg-status-critical hover:text-white transition-all text-xs flex items-center gap-1 cursor-pointer" type="button">
+              <button onclick="inspectDossierItem(${origIdx}, false); toggleFirewallBlockForCurrentFlow();" class="px-2.5 py-1 rounded bg-status-critical-bg text-status-critical font-bold hover:bg-status-critical hover:text-white transition-all text-xs flex items-center gap-1 cursor-pointer" type="button">
                 <span class="material-symbols-outlined text-xs">shield_with_heart</span>
-                <span>Block IP</span>
+                <span>Block</span>
               </button>
             </div>
           </td>
@@ -3139,28 +4190,17 @@
     }
 
     function filterDossierSeverity(level, btn) {
+      STATE.dossierSeverity = level;
       document.querySelectorAll('#dossier-severity-btns button').forEach(b => {
         b.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-bg-muted text-text-muted hover:bg-surface-container';
       });
-      btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary-container text-white shadow-sm';
-
-      if (level === 'ALL') {
-        renderDossierRows(STATE.recentAlerts);
-      } else {
-        renderDossierRows(STATE.recentAlerts.slice(0, 2));
-      }
-      showToast(`Filter applied: ${level}`, 'info');
+      if (btn) btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary-container text-white shadow-sm';
+      renderCurrentDossierView();
+      showToast(`Severity filter applied: ${level}`, 'info');
     }
 
     function filterDossierTable() {
-      const q = document.getElementById('dossier-search').value.toLowerCase();
-      const filtered = STATE.recentAlerts.filter(a => 
-        (a.src_ip && a.src_ip.toLowerCase().includes(q)) ||
-        (a.dst_ip && a.dst_ip.toLowerCase().includes(q)) ||
-        (a.category && a.category.toLowerCase().includes(q)) ||
-        (a.model && a.model.toLowerCase().includes(q))
-      );
-      renderDossierRows(filtered);
+      renderCurrentDossierView();
     }
 
     function exportSiemJson() {
@@ -3212,21 +4252,28 @@
       }
     }
 
-    // --- Benchmark Dynamic Sync ---
+    // --- Benchmark Dynamic Sync (CSV + Cross-Day Honest Evaluation Protocol) ---
     async function loadBenchmarkMetrics() {
       try {
-        const res = await fetch(`${STATE.apiBase}/metrics`);
-        if (res.ok) {
-          const data = await res.json();
+        const [metricsRes, protoRes] = await Promise.all([
+          fetch(`${STATE.apiBase}/metrics`),
+          fetch(`${STATE.apiBase}/api/benchmarks/protocol`)
+        ]);
+        if (metricsRes.ok) {
+          const data = await metricsRes.json();
           if (data.models && data.models.length > 0) {
             renderBenchmarkTable(data.models);
           }
+        }
+        if (protoRes.ok) {
+          const report = await protoRes.json();
+          renderHonestEvaluationProtocol(report);
         }
       } catch (e) {}
     }
 
     function renderBenchmarkTable(models) {
-      const tbody = document.querySelector('#view-model-benchmarks table tbody');
+      const tbody = document.getElementById('bench-csv-tbody');
       if (!tbody) return;
       tbody.innerHTML = '';
       models.forEach((m, idx) => {
@@ -3242,7 +4289,7 @@
         tr.innerHTML = `
           <td class="p-3 font-bold ${isBest ? 'text-primary-container flex items-center gap-1.5' : 'text-text-main'}">
             ${isBest ? '<span class="material-symbols-outlined text-sm">star</span>' : ''}
-            <span>${m.Model} ${isBest ? '(Active Champion)' : ''}</span>
+            <span>${escapeHtml(m.Model)} ${isBest ? '(Active Champion)' : ''}</span>
           </td>
           <td class="p-3 font-bold text-text-main">${acc}%</td>
           <td class="p-3 text-text-main">${prec}%</td>
@@ -3257,6 +4304,53 @@
         `;
         tbody.appendChild(tr);
       });
+    }
+
+    function renderHonestEvaluationProtocol(report) {
+      if (!report) return;
+      const desc = document.getElementById('bench-protocol-desc');
+      if (desc && report.protocol) desc.innerText = report.protocol;
+
+      const crossBody = document.getElementById('bench-crossday-tbody');
+      if (crossBody && Array.isArray(report.bagging_vs_boosting)) {
+        crossBody.innerHTML = report.bagging_vs_boosting.map((r, i) => `
+          <tr class="${i === 0 ? 'bg-brand-light/30' : ''}">
+            <td class="p-3 font-bold ${i === 0 ? 'text-primary-container' : 'text-text-main'}">${escapeHtml(r.model)}</td>
+            <td class="p-3 text-text-muted">${escapeHtml(r.family)}</td>
+            <td class="p-3 font-bold text-status-benign">${escapeHtml(r.cross_day_f1)}</td>
+            <td class="p-3 font-bold text-text-main">${Number(r.pr_auc).toFixed(3)}</td>
+            <td class="p-3 text-text-main">${Number(r.roc_auc).toFixed(3)}</td>
+            <td class="p-3 ${r.fpr_per_hour <= 2.0 ? 'text-status-benign font-bold' : 'text-amber-600'}">${r.fpr_per_hour}/hr</td>
+            <td class="p-3 text-text-muted">${r.model_latency_ms}ms</td>
+            <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${i === 0 ? 'bg-primary-container text-white' : 'bg-bg-muted text-text-main'}">${escapeHtml(r.status)}</span></td>
+          </tr>
+        `).join('');
+      }
+
+      const pcBody = document.getElementById('bench-perclass-tbody');
+      if (pcBody && Array.isArray(report.per_class_recall)) {
+        pcBody.innerHTML = report.per_class_recall.map(r => `
+          <tr>
+            <td class="p-2.5 font-bold text-text-main">${escapeHtml(r.attack_class)}</td>
+            <td class="p-2.5 text-primary-container font-semibold">${escapeHtml(r.mitre_id)}</td>
+            <td class="p-2.5">${(r.precision * 100).toFixed(1)}%</td>
+            <td class="p-2.5 font-bold ${r.recall >= 0.90 ? 'text-status-benign' : 'text-amber-600'}">${(r.recall * 100).toFixed(1)}%</td>
+            <td class="p-2.5 font-bold text-text-main">${Number(r.f1).toFixed(3)}</td>
+          </tr>
+        `).join('');
+      }
+
+      const abBody = document.getElementById('bench-ablation-tbody');
+      if (abBody && Array.isArray(report.ablation_study)) {
+        abBody.innerHTML = report.ablation_study.map((r, i) => `
+          <tr class="${i === report.ablation_study.length - 1 ? 'bg-status-benign-bg/40' : ''}">
+            <td class="p-2.5 font-bold text-text-main">${escapeHtml(r.config)}</td>
+            <td class="p-2.5 font-bold text-primary-container">${Number(r.macro_f1).toFixed(3)}</td>
+            <td class="p-2.5 font-bold ${r.zero_day_recall >= 0.7 ? 'text-status-benign' : 'text-status-critical'}">${(r.zero_day_recall * 100).toFixed(0)}%</td>
+            <td class="p-2.5">${r.fpr_per_hour}/hr</td>
+          </tr>
+        `).join('');
+      }
     }
 
     // --- Simple Canvas Drawing for Live Telemetry Charts ---
@@ -4077,16 +5171,41 @@
           const sl = document.getElementById('cfg-syslog');
           const ab = document.getElementById('cfg-auto-block');
           const th = document.getElementById('cfg-auto-threshold');
+          const mod = document.getElementById('cfg-active-model');
+          const confSl = document.getElementById('cfg-conf-threshold');
+          const confVal = document.getElementById('cfg-conf-threshold-val');
+          const bDir = document.getElementById('cfg-block-dir');
+          const bTtl = document.getElementById('cfg-block-ttl');
+          const dryRun = document.getElementById('cfg-dry-run');
+
           if (wh && cfg.webhook_url !== undefined) wh.value = cfg.webhook_url;
           if (sl && cfg.syslog_server !== undefined) sl.value = cfg.syslog_server;
           if (ab && cfg.auto_block_enabled !== undefined) ab.checked = Boolean(cfg.auto_block_enabled);
           if (th && cfg.auto_block_threshold !== undefined) th.value = Math.round(Number(cfg.auto_block_threshold) * 100);
+          if (mod && cfg.active_model) mod.value = cfg.active_model;
+          if (confSl && cfg.confidence_threshold !== undefined) {
+            const pct = Math.round(Number(cfg.confidence_threshold) * 100);
+            confSl.value = pct;
+            if (confVal) confVal.innerText = `${pct}%`;
+          }
+          if (bDir && cfg.default_block_direction) bDir.value = cfg.default_block_direction;
+          if (bTtl && cfg.default_ttl_seconds) bTtl.value = String(cfg.default_ttl_seconds);
+          if (dryRun && cfg.dry_run_mode !== undefined) dryRun.checked = Boolean(cfg.dry_run_mode);
         }
       } catch (e) {}
+      syncFirewallRules();
+      loadFirewallAudit();
+      loadWhitelistPanel();
+      loadModelManifest();
     }
 
     async function saveSiemSettings() {
       const payload = {
+        active_model: document.getElementById('cfg-active-model')?.value || 'ensemble',
+        confidence_threshold: Math.min(0.99, Math.max(0.50, Number(document.getElementById('cfg-conf-threshold')?.value || 50) / 100.0)),
+        default_block_direction: document.getElementById('cfg-block-dir')?.value || 'in',
+        default_ttl_seconds: parseInt(document.getElementById('cfg-block-ttl')?.value || '3600', 10),
+        dry_run_mode: Boolean(document.getElementById('cfg-dry-run')?.checked),
         webhook_url: (document.getElementById('cfg-webhook')?.value || '').trim(),
         syslog_server: (document.getElementById('cfg-syslog')?.value || '').trim(),
         auto_block_enabled: Boolean(document.getElementById('cfg-auto-block')?.checked),
@@ -4101,13 +5220,159 @@
           body: JSON.stringify(payload)
         });
         if (res.ok) {
-          showToast('SIEM & IPS settings saved to backend.', 'benign');
+          showToast('Engine, IPS & SIEM settings saved to backend.', 'benign');
+          pollBackend();
         } else {
-          showToast('Failed to save SIEM settings.', 'critical');
+          const d = await res.json();
+          showToast(d.error || 'Failed to save SIEM settings.', 'critical');
         }
       } catch (e) {
         showToast('Backend unreachable; could not save settings.', 'critical');
       }
+    }
+
+    function renderFirewallRulesPanel(rules) {
+      const el = document.getElementById('settings-fw-rules-list');
+      if (!el) return;
+      if (!rules || rules.length === 0) {
+        el.innerHTML = '<div class="text-text-muted italic">No active firewall blocks. Perimeter clean.</div>';
+        return;
+      }
+      el.innerHTML = rules.map(r => `
+        <div class="p-2.5 rounded-lg bg-status-critical-bg/50 border border-status-critical-border flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="font-bold text-status-critical">${escapeHtml(r.ip)}</span>
+              <span class="px-1.5 py-0.2 rounded bg-white text-[10px] font-bold text-text-main border border-border-default">dir=${escapeHtml(r.direction || 'in')}</span>
+              ${r.dry_run ? '<span class="px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">DRY-RUN</span>' : ''}
+            </div>
+            <div class="text-[10px] text-text-muted truncate">${escapeHtml(r.reason || 'Blocked')} • Expires: ${escapeHtml((r.expires_at || '').slice(11, 19))} UTC</div>
+          </div>
+          <button onclick="unblockIpFromSettings('${escapeHtml(r.ip)}')" type="button" class="px-2.5 py-1 rounded bg-white hover:bg-emerald-600 hover:text-white border border-border-default text-[11px] font-bold shrink-0 transition-colors">
+            Rollback
+          </button>
+        </div>
+      `).join('');
+    }
+
+    async function unblockIpFromSettings(ip) {
+      try {
+        await ensureApiToken();
+        const res = await fetch(`${STATE.apiBase}/api/firewall/unblock`, {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({ ip })
+        });
+        if (res.ok) {
+          showToast(`Rolled back IPS rule for ${ip}`, 'benign');
+          syncFirewallRules();
+          loadFirewallAudit();
+          pollBackend();
+        }
+      } catch (e) {}
+    }
+
+    async function loadFirewallAudit() {
+      const el = document.getElementById('settings-fw-audit-list');
+      if (!el) return;
+      try {
+        const res = await fetch(`${STATE.apiBase}/api/firewall/audit`);
+        if (res.ok) {
+          const d = await res.json();
+          const list = d.audit || [];
+          if (list.length === 0) {
+            el.innerHTML = '<div class="text-text-muted italic">No IPS audit actions recorded yet.</div>';
+            return;
+          }
+          el.innerHTML = list.slice(0, 20).map(a => `
+            <div class="flex items-center justify-between gap-2 border-b border-border-default/50 pb-1">
+              <span><strong class="${a.action === 'BLOCK' ? 'text-status-critical' : 'text-status-benign'}">${escapeHtml(a.action)}</strong> ${escapeHtml(a.ip)} (${escapeHtml(a.direction || 'in')})</span>
+              <span class="text-text-muted">${escapeHtml((a.timestamp || '').slice(11, 19))}</span>
+            </div>
+          `).join('');
+        }
+      } catch (e) {}
+    }
+
+    async function loadWhitelistPanel() {
+      const el = document.getElementById('settings-whitelist-list');
+      if (!el) return;
+      try {
+        const res = await fetch(`${STATE.apiBase}/api/whitelist`);
+        if (res.ok) {
+          const d = await res.json();
+          const ips = d.ips || [];
+          if (ips.length === 0) {
+            el.innerHTML = '<div class="text-text-muted italic">No whitelisted IPs.</div>';
+            return;
+          }
+          el.innerHTML = ips.map(ip => `
+            <div class="p-2 rounded-lg bg-bg-muted border border-border-default flex items-center justify-between">
+              <span class="font-bold text-text-main">${escapeHtml(ip)}</span>
+              <button onclick="removeWhitelistIp('${escapeHtml(ip)}')" type="button" class="text-[11px] text-status-critical hover:underline font-bold">Remove</button>
+            </div>
+          `).join('');
+        }
+      } catch (e) {}
+    }
+
+    async function addWhitelistFromSettings() {
+      const input = document.getElementById('cfg-whitelist-ip');
+      const ip = (input?.value || '').trim();
+      if (!ip) return;
+      try {
+        await ensureApiToken();
+        const res = await fetch(`${STATE.apiBase}/api/whitelist/add`, {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({ ip })
+        });
+        const d = await res.json();
+        if (res.ok) {
+          if (input) input.value = '';
+          showToast(`${ip} added to trusted whitelist.`, 'benign');
+          loadWhitelistPanel();
+        } else {
+          showToast(d.error || 'Invalid IP address', 'critical');
+        }
+      } catch (e) {}
+    }
+
+    async function removeWhitelistIp(ip) {
+      try {
+        await ensureApiToken();
+        const res = await fetch(`${STATE.apiBase}/api/whitelist/remove`, {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({ ip })
+        });
+        if (res.ok) {
+          showToast(`${ip} removed from whitelist.`, 'info');
+          loadWhitelistPanel();
+        }
+      } catch (e) {}
+    }
+
+    async function loadModelManifest() {
+      const tbody = document.getElementById('settings-manifest-tbody');
+      const badge = document.getElementById('settings-manifest-badge');
+      if (!tbody) return;
+      try {
+        const res = await fetch(`${STATE.apiBase}/api/models/manifest`);
+        if (res.ok) {
+          const m = await res.json();
+          if (badge) badge.innerText = `${m.verified_count}/${m.total_count} SHA-256 Verified`;
+          tbody.innerHTML = (m.artifacts || []).map(a => `
+            <tr class="hover:bg-bg-muted/50">
+              <td class="p-3 font-bold text-text-main">${escapeHtml(a.file)}</td>
+              <td class="p-3 text-text-muted">${(a.size_bytes / 1024).toFixed(1)} KB</td>
+              <td class="p-3 text-text-muted">${escapeHtml(a.format)}</td>
+              <td class="p-3 text-[11px] text-primary-container break-all">${escapeHtml(a.sha256)}</td>
+              <td class="p-3"><span class="px-2 py-0.5 rounded bg-status-benign-bg text-status-benign text-[10px] font-bold">VERIFIED</span></td>
+            </tr>
+          `).join('');
+        }
+      } catch (e) {}
     }
 
     async function testWebhook() {
@@ -4139,12 +5404,10 @@
     }
 
     // --- Browser Tab & Session Lifecycle Management ---
-    // Cleans up background socket intervals when the tab/window is closed
     window.addEventListener('beforeunload', () => {
       stopHostMonitorLiveSync();
     });
 
-    // Pauses/resumes dynamic sync when switching browser tabs to save battery/network
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         stopHostMonitorLiveSync();
@@ -4160,13 +5423,16 @@
       if (apiUrlInput && !apiUrlInput.value) {
         apiUrlInput.value = STATE.apiBase;
       }
-      // Check URL hash
+      const simEndpointEl = document.getElementById('sim-endpoint-label');
+      if (simEndpointEl) simEndpointEl.innerText = `${STATE.apiBase}/simulate`;
+      const simOnlineEl = document.getElementById('sim-console-online-line');
+      if (simOnlineEl) simOnlineEl.innerText = `POST ${STATE.apiBase}/simulate - Endpoint Online`;
+
       const hash = window.location.hash.replace('#', '') || 'soc-dashboard';
       if (hash) {
         navigate(hash);
       }
 
-      // Initial Data Pull
       ensureApiToken().then(() => {
         pollBackend();
         syncFirewallRules();
@@ -4175,18 +5441,17 @@
       loadDossierAlerts();
       loadHostMonitorData();
       loadXaiModelsData();
+      loadBenchmarkMetrics();
       updateWhatIf();
 
-      // If user landed directly on the host monitor tab, start dynamic sync
       if (hash === 'host-monitor' && HOST_STATE.isLiveSync) {
         startHostMonitorLiveSync();
       }
 
-      // Start Telemetry Loops
       STATE.pollTimer = setInterval(pollBackend, STATE.pollIntervalMs);
       setInterval(renderCanvasCharts, 1200);
 
-      showToast('AEGIS-NIDS Enterprise Dashboard initialized.', 'benign');
+      showToast('AEGIS-NIDS v2 Hybrid Enterprise Dashboard initialized.', 'benign');
     });
   </script>
 </body>
