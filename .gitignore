@@ -1,0 +1,27 @@
+# Datasets and Windows directory junctions (duplicates of Dataset/ and frontend/)
+/Dataset/
+/dataset/
+/data/
+/stitch_aegis_enterprise_nids_dashboard/
+*.parquet
+
+# Runtime logs, local API tokens, and SIEM settings
+/logs/
+*.log
+
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# IDE and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

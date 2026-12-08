@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_standard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{colors:{"status-critical":"#EF4444","tertiary-fixed-dim":"#4edea3","text-inverse":"#FFFFFF","inverse-on-surface":"#eaf1ff","on-error":"#ffffff","secondary":"#006398","brand-hover":"#4338CA","on-tertiary-container":"#67f4b7","tertiary":"#005338","status-benign-bg":"#ECFDF5","on-tertiary-fixed-variant":"#005236","outline":"#777587","surface":"#f8f9ff","secondary-fixed-dim":"#93ccff","background":"#f8f9ff","tertiary-fixed":"#6ffbbe","on-tertiary-fixed":"#002113","status-warning-bg":"#FFFBEB","text-muted":"#64748B","on-primary-fixed":"#0f0069","surface-container":"#e5eeff","bg-muted":"#F1F5F9","on-surface-variant":"#464555","outline-variant":"#c7c4d8","status-critical-bg":"#FEF2F2","on-surface":"#0b1c30","secondary-fixed":"#cce5ff","surface-bright":"#f8f9ff","on-secondary-fixed":"#001d31","primary-fixed":"#e2dfff","primary-container":"#4f46e5","text-main":"#0F172A","surface-container-low":"#eff4ff","status-critical-border":"#FECACA","on-secondary-fixed-variant":"#004b73","status-warning":"#F59E0B","status-info":"#0284C7","on-secondary":"#ffffff","inverse-surface":"#213145","surface-dim":"#cbdbf5","surface-container-lowest":"#ffffff","inverse-primary":"#c3c0ff","on-primary-container":"#dad7ff","surface-container-highest":"#d3e4fe","error-container":"#ffdad6","on-primary":"#ffffff","surface-variant":"#d3e4fe","border-default":"#E2E8F0","surface-tint":"#4d44e3","brand-light":"#EEF2FF","tertiary-container":"#006e4b","on-primary-fixed-variant":"#3323cc","border-active":"#CBD5E1","text-body":"#334155","on-error-container":"#93000a","error":"#ba1a1a","status-benign":"#10B981","bg-app":"#F8FAFC","primary-fixed-dim":"#c3c0ff","status-warning-border":"#FDE68A","secondary-container":"#5bb8fe","on-secondary-container":"#00476e","bg-surface":"#FFFFFF","status-info-bg":"#F0F9FF","on-tertiary":"#ffffff","on-background":"#0b1c30","status-info-border":"#BAE6FD","status-benign-border":"#A7F3D0","primary":"#3525cd","surface-container-high":"#dce9ff"},borderRadius:{"DEFAULT":"0.125rem",lg:"0.25rem",xl:"0.5rem",full:"0.75rem"},spacing:{gutter:"1rem","space-lg":"1.25rem","space-sm":"0.5rem","space-xl":"1.75rem","space-md":"0.75rem",margin:"1rem","margin-desktop":"1.5rem","gutter-desktop":"1.25rem","space-xs":"0.25rem"},fontFamily:{"mono-lg":["JetBrains Mono"],"label-sm":["Geist"],"mono-sm":["JetBrains Mono"],"headline-xl-mobile":["Geist"],"body-md":["Geist"],"mono-md":["JetBrains Mono"],"body-sm":["Geist"],"headline-xl":["Geist"],"headline-md":["Geist"],"label-md":["Geist"],"headline-sm":["Geist"],caption:["Geist"],"headline-lg":["Geist"],"body-lg":["Geist"]},fontSize:{"mono-lg":["14px",{lineHeight:"20px",fontWeight:"500"}],"label-sm":["11px",{lineHeight:"14px",letterSpacing:"0.04em",fontWeight:"600"}],"mono-sm":["12px",{lineHeight:"16px",fontWeight:"500"}],"headline-xl-mobile":["26px",{lineHeight:"34px",letterSpacing:"-0.015em",fontWeight:"700"}],"body-md":["14px",{lineHeight:"20px",fontWeight:"400"}],"mono-md":["13px",{lineHeight:"18px",fontWeight:"500"}],"body-sm":["13px",{lineHeight:"18px",fontWeight:"400"}],"headline-xl":["32px",{lineHeight:"40px",letterSpacing:"-0.02em",fontWeight:"700"}],"headline-md":["20px",{lineHeight:"28px",letterSpacing:"-0.01em",fontWeight:"600"}],"label-md":["13px",{lineHeight:"16px",letterSpacing:"0.01em",fontWeight:"500"}],"headline-sm":["16px",{lineHeight:"24px",fontWeight:"600"}],caption:["12px",{lineHeight:"16px",fontWeight:"400"}],"headline-lg":["24px",{lineHeight:"32px",letterSpacing:"-0.015em",fontWeight:"600"}],"body-lg":["15px",{lineHeight:"22px",fontWeight:"400"}]}}}};</script></head><body class="bg-app font-body-md text-body min-h-screen"><header class="fixed top-0 left-0 right-0 z-50 bg-bg-surface/90 backdrop-blur-md border-b border-border-default"><div class="h-16 max-w-[1600px] mx-auto px-margin-desktop flex items-center justify-between gap-space-md"><div class="flex items-center gap-space-lg"><div class="flex items-center gap-space-sm"><img alt="AEGIS-NIDS Cyber Shield Logo" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/AEtjO1XK8ABrFYlSnOewB5Pvb45K8wdGK-0lLkw9dWXJL3kS8BBAMyBgOen-7V2gaD4AMuS9DdYr30Pqhkd-YA12_ddLRqJaKZn0EApUcpRVTDsntjjfVNQWDNjgXDL-8IeWfMcUfndmVKpl1EZ9DZr1-xbdP66-cKpOrmDVLSWYOntOTd9qwYx7OICAj84jK8A6dFIqgRW8KAIGqtUHj_wW6qOh_MzJOP6HGRsRuQFYaTkvAKf8D9tT6SVdXg0"/><span class="font-headline-sm text-headline-sm font-bold tracking-tight text-text-main">AEGIS-NIDS</span><span class="px-space-xs py-0.5 rounded text-label-sm font-label-sm bg-bg-muted text-text-muted border border-border-default uppercase">CICIDS2017 ML Guard</span></div><div class="hidden xl:flex items-center gap-1.5 px-space-sm py-1 rounded bg-status-benign-bg border border-status-benign-border"><span class="w-2 h-2 rounded-full bg-status-benign animate-pulse"></span><span class="font-mono-sm text-mono-sm text-tertiary-container font-semibold">Engine Online (11ms)</span></div></div><nav class="hidden lg:flex items-center gap-1 h-16" data-active-classes="bg-brand-light text-primary-container font-semibold border-b-2 border-primary-container"><a class="px-space-sm py-2 rounded text-body-sm font-body-sm text-on-surface-variant hover:text-on-surface hover:bg-bg-muted transition-colors" data-path="soc-dashboard" href="#">SOC Dashboard</a><a aria-current="page" class="px-space-sm py-2 rounded transition-colors bg-brand-light text-primary-container font-semibold border-b-2 border-primary-container" data-path="threat-dossier" href="#">Threat Dossier</a><a class="px-space-sm py-2 rounded text-body-sm font-body-sm text-on-surface-variant hover:text-on-surface hover:bg-bg-muted transition-colors" data-path="attack-simulation-lab" href="#">Attack Simulation Lab</a><a class="px-space-sm py-2 rounded text-body-sm font-body-sm text-on-surface-variant hover:text-on-surface hover:bg-bg-muted transition-colors" data-path="ml-explainability-hub" href="#">ML Explainability</a><a class="px-space-sm py-2 rounded text-body-sm font-body-sm text-on-surface-variant hover:text-on-surface hover:bg-bg-muted transition-colors" data-path="model-benchmarks" href="#">Model Benchmarks</a><a class="px-space-sm py-2 rounded text-body-sm font-body-sm text-on-surface-variant hover:text-on-surface hover:bg-bg-muted transition-colors" data-path="siem-system-settings" href="#">SIEM Settings</a></nav><div class="flex items-center gap-space-sm"><button class="hidden sm:inline-flex items-center gap-1 px-space-sm py-1.5 rounded-lg text-label-md font-label-md border border-status-critical-border bg-status-critical-bg text-status-critical hover:bg-status-critical hover:text-on-error transition-all" type="button"><span class="material-symbols-outlined text-sm">warning</span><span>Simulate Attack</span></button><button class="inline-flex items-center gap-1 px-space-sm py-1.5 rounded-lg text-label-md font-label-md bg-primary-container text-text-inverse hover:bg-brand-hover transition-colors shadow-sm" type="button"><span class="material-symbols-outlined text-sm">play_arrow</span><span class="hidden md:inline">Live Ingestion Active</span></button><div class="relative flex items-center justify-center p-1.5 text-text-muted hover:text-text-main rounded-lg hover:bg-bg-muted transition-colors cursor-pointer"><span class="material-symbols-outlined text-lg">notifications</span><span class="absolute top-1 right-1 w-4 h-4 rounded-full bg-status-critical text-on-error font-mono-sm text-[10px] flex items-center justify-center">3</span></div><div class="h-6 w-px bg-border-default mx-1"></div><div class="flex items-center gap-space-sm pl-1"><img alt="Profile" class="w-8 h-8 rounded-full object-cover border border-border-default" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDvirIjCchTSBQ0PKqLHwzQ_kG0ZdrpvXl9tmjVtA8O-OwJHFR8dZcX12DfXEiAGjucqWWg0Q1rTkNGyUo6_oUt25pLKKHKfjA7ZcJ7gu44qclefqLmTh6SCeWuhKuwHsfaUtBMyZ6a-YQwADz1qmYfEjQQhoXSOCg2lVwJlXzdw_ff5SKtYciY7v0aYLvKZ2va3S0Tw9s1WQNaP35oaUiEyDdsz8EQAOP8YCHb0b00NZuqlTzQnFh_"/><div class="hidden 2xl:flex flex-col text-left"><span class="font-label-md text-label-md text-text-main font-semibold leading-tight">Capt. Elena Vance</span><span class="font-caption text-caption text-text-muted leading-tight">SOC Tier 3 Lead</span></div></div></div></div></header><main class="w-full pt-16 bg-app min-h-[calc(100vh-4rem)]"><div class="flex flex-col w-full">
+<div class="w-full max-w-[1600px] mx-auto px-margin-desktop py-space-lg flex flex-col gap-space-lg">
+<!-- Top Command & Breadcrumb Header -->
+<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md bg-bg-surface p-space-lg rounded-xl shadow-sm">
+<div class="flex flex-col gap-space-xs">
+<div class="flex items-center gap-space-sm text-caption font-caption text-text-muted">
+<span class="inline-flex items-center gap-1 font-mono-sm text-mono-sm text-primary-container">
+<span class="material-symbols-outlined text-sm">shield</span>
+            SOC-CONSOLE
+          </span>
+<span>/</span>
+<span>INCIDENT TRIAGE</span>
+<span>/</span>
+<span class="text-text-main font-semibold">DOSSIER-CORE-V4</span>
+</div>
+<h1 class="font-headline-xl text-headline-xl text-text-main tracking-tight flex items-center gap-space-sm">
+<span>Threat Dossier &amp; Incident Forensics Center</span>
+<span class="inline-flex items-center gap-1 px-space-sm py-0.5 rounded-full bg-status-critical-bg text-status-critical text-label-sm font-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-status-critical animate-ping"></span>
+            ACTIVE TRIAGE
+          </span>
+</h1>
+<p class="font-body-md text-body-md text-text-muted">
+          Search, filter, and triage flagged security incidents from CICIDS2017 real-time multi-model inference pipelines.
+        </p>
+</div>
+<!-- Action Toolbar -->
+<div class="flex flex-wrap items-center gap-space-sm self-start lg:self-auto">
+<button class="inline-flex items-center gap-1.5 px-space-md py-2 rounded-lg bg-bg-muted hover:bg-surface-container text-text-body font-label-md text-label-md shadow-sm transition-all" onclick="notifyAction('SIEM JSON payload generated')" type="button">
+<span class="material-symbols-outlined text-base">data_object</span>
+<span>Export SIEM JSON</span>
+</button>
+<button class="inline-flex items-center gap-1.5 px-space-md py-2 rounded-lg bg-bg-muted hover:bg-surface-container text-text-body font-label-md text-label-md shadow-sm transition-all" onclick="notifyAction('CSV log archive downloaded')" type="button">
+<span class="material-symbols-outlined text-base">download</span>
+<span>Export CSV Log</span>
+</button>
+<button class="inline-flex items-center gap-1.5 px-space-md py-2 rounded-lg bg-status-critical text-on-error hover:bg-error font-label-md text-label-md shadow-sm transition-all" onclick="notifyAction('Bulk firewall null-route applied')" type="button">
+<span class="material-symbols-outlined text-base">block</span>
+<span>Bulk Firewall Block</span>
+</button>
+</div>
+</div>
+<!-- Multi-parameter Triage & Filter Bar -->
+<div class="bg-bg-surface p-space-lg rounded-xl shadow-sm flex flex-col gap-space-md">
+<!-- Time Range & Severity Selectors Row -->
+<div class="flex flex-col xl:flex-row xl:items-center justify-between gap-space-md">
+<!-- Severity Counters Selector -->
+<div class="flex items-center gap-1.5 overflow-x-auto pb-1 xl:pb-0" id="severityFilters">
+<button class="px-space-md py-1.5 rounded-lg text-label-sm font-label-sm bg-primary-container text-text-inverse font-semibold shadow-sm transition-all" onclick="setSeverity(this, 'all')" type="button">
+            All <span class="ml-1 opacity-80 font-mono-sm text-mono-sm">14,208</span>
+</button>
+<button class="px-space-md py-1.5 rounded-lg text-label-sm font-label-sm bg-status-critical-bg text-status-critical hover:bg-error-container font-semibold transition-all" onclick="setSeverity(this, 'critical')" type="button">
+<span class="inline-block w-2 h-2 rounded-full bg-status-critical mr-1.5"></span>Critical <span class="ml-1 font-mono-sm text-mono-sm">412</span>
+</button>
+<button class="px-space-md py-1.5 rounded-lg text-label-sm font-label-sm bg-status-warning-bg text-status-warning hover:bg-surface-container font-semibold transition-all" onclick="setSeverity(this, 'high')" type="button">
+<span class="inline-block w-2 h-2 rounded-full bg-status-warning mr-1.5"></span>High <span class="ml-1 font-mono-sm text-mono-sm">1,280</span>
+</button>
+<button class="px-space-md py-1.5 rounded-lg text-label-sm font-label-sm bg-status-info-bg text-status-info hover:bg-surface-container-low font-semibold transition-all" onclick="setSeverity(this, 'medium')" type="button">
+<span class="inline-block w-2 h-2 rounded-full bg-status-info mr-1.5"></span>Medium <span class="ml-1 font-mono-sm text-mono-sm">2,450</span>
+</button>
+<button class="px-space-md py-1.5 rounded-lg text-label-sm font-label-sm bg-status-benign-bg text-tertiary font-semibold transition-all" onclick="setSeverity(this, 'low')" type="button">
+<span class="inline-block w-2 h-2 rounded-full bg-status-benign mr-1.5"></span>Low <span class="ml-1 font-mono-sm text-mono-sm">10,066</span>
+</button>
+</div>
+<!-- Time Window Tab Pill Selector -->
+<div class="flex items-center p-1 rounded-lg bg-bg-muted self-start xl:self-auto font-label-sm text-label-sm">
+<button class="px-space-md py-1 rounded bg-bg-surface text-text-main font-semibold shadow-sm" onclick="setTimeTab(this)" type="button">Last 15 mins</button>
+<button class="px-space-md py-1 rounded text-text-muted hover:text-text-main" onclick="setTimeTab(this)" type="button">Last 1 hour</button>
+<button class="px-space-md py-1 rounded text-text-muted hover:text-text-main" onclick="setTimeTab(this)" type="button">Last 24 hours</button>
+<button class="px-space-md py-1 rounded text-text-muted hover:text-text-main" onclick="setTimeTab(this)" type="button">Custom Range</button>
+</div>
+</div>
+<!-- Search & Vector Filter Inputs -->
+<div class="grid grid-cols-1 md:grid-cols-12 gap-space-sm items-center">
+<!-- Attack Signature Dropdown -->
+<div class="md:col-span-3 relative">
+<label class="block text-caption font-caption text-text-muted mb-1">Attack Category Classification</label>
+<select class="w-full bg-bg-muted text-text-main text-body-sm font-body-sm rounded-lg px-space-md py-2 outline-none focus:bg-surface-container transition-all">
+<option>All Types (All Attacks)</option>
+<option>DoS Hulk</option>
+<option>Portscan (SYN/FIN/XMAS)</option>
+<option>Slowloris</option>
+<option>FTP / SSH Brute Force</option>
+<option>Web Application SQLi</option>
+<option>Infiltration / Lateral Move</option>
+</select>
+</div>
+<!-- IP / CIDR Search Field -->
+<div class="md:col-span-6 relative">
+<label class="block text-caption font-caption text-text-muted mb-1">Source / Destination CIDR, IP, Regex or Hash</label>
+<div class="relative flex items-center">
+<span class="material-symbols-outlined absolute left-3 text-text-muted text-lg">search</span>
+<input class="w-full bg-bg-muted text-text-main font-mono-sm text-mono-sm pl-10 pr-28 py-2 rounded-lg outline-none focus:bg-surface-container transition-all" id="ipSearchInput" placeholder="e.g. 185.220.101.* or 192.168.1.0/24" type="text" value="185.220.101.5"/>
+<div class="absolute right-2 flex items-center gap-1">
+<button class="px-1.5 py-0.5 rounded bg-bg-surface text-text-muted hover:text-text-main text-[10px] font-mono-sm" onclick="quickFilter('192.168.1.0/24')" type="button">DMZ</button>
+<button class="px-1.5 py-0.5 rounded bg-bg-surface text-text-muted hover:text-text-main text-[10px] font-mono-sm" onclick="quickFilter('External WAN')" type="button">WAN</button>
+</div>
+</div>
+</div>
+<!-- Quick Reset & Count Summary -->
+<div class="md:col-span-3 flex items-end justify-between md:justify-end gap-space-sm pt-4 md:pt-0">
+<div class="flex flex-col text-right">
+<span class="text-caption font-caption text-text-muted">Active Stream Rate</span>
+<span class="font-mono-sm text-mono-sm text-tertiary font-semibold flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-status-benign"></span>
+              4,180 flows/sec
+            </span>
+</div>
+<button class="px-space-md py-2 rounded-lg bg-bg-muted hover:bg-surface-container text-text-muted hover:text-text-main text-label-md font-label-md" onclick="clearFilters()" type="button">
+            Reset Filters
+          </button>
+</div>
+</div>
+</div>
+<!-- Main Workspace Split: Table + Forensic Drawer (Open State Side-by-Side on Desktop) -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
+<!-- Left / Center: Incidents Data Table View (7 Columns desktop) -->
+<div class="lg:col-span-7 flex flex-col gap-space-sm bg-bg-surface p-space-lg rounded-xl shadow-sm overflow-hidden">
+<div class="flex items-center justify-between pb-space-xs">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-primary-container">format_list_bulleted</span>
+<h2 class="font-headline-sm text-headline-sm text-text-main font-semibold">Classified Incident Queue</h2>
+<span class="px-space-xs py-0.5 rounded bg-surface-container text-primary text-label-sm font-label-sm font-bold">12 Selected For Review</span>
+</div>
+<div class="flex items-center gap-2 text-caption font-caption text-text-muted">
+<span>Showing top 5 of 412 Critical flows</span>
+</div>
+</div>
+<!-- Data Grid -->
+<div class="w-full overflow-x-auto">
+<table class="w-full text-left text-body-sm font-body-sm">
+<thead>
+<tr class="bg-bg-muted text-text-muted text-label-sm font-label-sm uppercase">
+<th class="py-2.5 px-3 rounded-l-lg text-center w-8">
+<input checked="" class="accent-primary-container rounded" type="checkbox"/>
+</th>
+<th class="py-2.5 px-3">Incident ID</th>
+<th class="py-2.5 px-3">Signature &amp; Class</th>
+<th class="py-2.5 px-3">Source &amp; Geo</th>
+<th class="py-2.5 px-3">Target Asset</th>
+<th class="py-2.5 px-3 text-right">ML Consensus</th>
+<th class="py-2.5 px-3 text-center">Status</th>
+<th class="py-2.5 px-3 rounded-r-lg text-right">Actions</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-border-default/40">
+<!-- Row 1: Selected / Highlighted active investigation row -->
+<tr class="bg-status-critical-bg/50 transition-colors">
+<td class="py-3 px-3 text-center">
+<input checked="" class="accent-primary-container rounded" type="checkbox"/>
+</td>
+<td class="py-3 px-3">
+<div class="flex flex-col">
+<span class="font-mono-md text-mono-md text-text-main font-bold">INC-8941</span>
+<span class="font-mono-sm text-[11px] text-text-muted">14:02:18 UTC</span>
+</div>
+</td>
+<td class="py-3 px-3">
+<span class="inline-flex items-center gap-1 px-space-xs py-0.5 rounded bg-status-critical-bg text-status-critical font-label-sm text-label-sm font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-status-critical"></span>
+                    DoS Hulk
+                  </span>
+<div class="text-[11px] text-text-muted font-mono-sm mt-0.5">Volumetric L7</div>
+</td>
+<td class="py-3 px-3">
+<div class="font-mono-sm text-mono-sm text-text-main font-medium">185.220.101.5:49152</div>
+<div class="flex items-center gap-1 text-[11px] text-text-muted mt-0.5">
+<span class="px-1 rounded bg-bg-muted font-mono-sm text-[10px] text-status-critical font-bold">RU</span>
+<span>Tor Exit Node</span>
+</div>
+</td>
+<td class="py-3 px-3">
+<div class="font-mono-sm text-mono-sm text-text-main">10.0.0.1:80</div>
+<div class="text-[11px] text-text-muted">Core Web Gateway</div>
+</td>
+<td class="py-3 px-3 text-right">
+<span class="font-mono-md text-mono-md text-status-critical font-bold">99.6%</span>
+<div class="text-[10px] text-text-muted font-mono-sm">XGB: 99.8%</div>
+</td>
+<td class="py-3 px-3 text-center">
+<span class="px-2 py-0.5 rounded-full bg-status-warning-bg text-status-warning text-label-sm font-label-sm font-semibold whitespace-nowrap">
+                    Investigating
+                  </span>
+</td>
+<td class="py-3 px-3 text-right">
+<button class="px-2 py-1 rounded bg-primary-container text-text-inverse hover:bg-brand-hover text-label-sm font-label-sm shadow-sm transition-all" onclick="selectIncident('INC-8941', 'DoS Hulk', '185.220.101.5:49152', '10.0.0.1:80', '99.6%')" type="button">
+                    Detail
+                  </button>
+</td>
+</tr>
+<!-- Row 2: INC-8940 Portscan -->
+<tr class="hover:bg-bg-muted/70 transition-colors">
+<td class="py-3 px-3 text-center">
+<input class="accent-primary-container rounded" type="checkbox"/>
+</td>
+<td class="py-3 px-3">
+<div class="flex flex-col">
+<span class="font-mono-md text-mono-md text-text-main font-semibold">INC-8940</span>
+<span class="font-mono-sm text-[11px] text-text-muted">14:01:42 UTC</span>
+</div>
+</td>
+<td class="py-3 px-3">
+<span class="inline-flex items-center gap-1 px-space-xs py-0.5 rounded bg-status-warning-bg text-status-warning font-label-sm text-label-sm font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-status-warning"></span>
+                    Portscan
+                  </span>
+<div class="text-[11px] text-text-muted font-mono-sm mt-0.5">SYN Sweep 4k/s</div>
+</td>
+<td class="py-3 px-3">
+<div class="font-mono-sm text-mono-sm text-text-main">192.168.1.105:58210</div>
+<div class="flex items-center gap-1 text-[11px] text-text-muted mt-0.5">
+<span class="px-1 rounded bg-bg-muted font-mono-sm text-[10px] text-primary-container font-bold">DMZ</span>
+<span>Host-Lab-Ubuntu</span>
+</div>
+</td>
+<td class="py-3 px-3">
+<div class="font-mono-sm text-mono-sm text-text-main">10.0.0.0/24:ALL</div>
+<div class="text-[11px] text-text-muted">Internal Subnet</div>
+</td>
+<td class="py-3 px-3 text-right">
+<span class="font-mono-md text-mono-md text-status-warning font-bold">98.2%</span>
+<div class="text-[10px] text-text-muted font-mono-sm">RF: 99.1%</div>
+</td>
+<td class="py-3 px-3 text-center">
+<span class="px-2 py-0.5 rounded-full bg-status-critical-bg text-status-critical text-label-sm font-label-sm font-semibold whitespace-nowrap">
+                    Blocked
+                  </span>
+</td>
+<td class="py-3 px-3 text-right">
+<button class="px-2 py-1 rounded bg-bg-muted text-text-body hover:bg-surface-container text-label-sm font-label-sm shadow-sm transition-all" onclick="selectIncident('INC-8940', 'Portscan', '192.168.1.105:58210', '10.0.0.0/24:ALL', '98.2%')" type="button">
+                    Detail
+                  </button>
+</td>
+</tr>
+<!-- Row 3: INC-8939 FTP Brute Force -->
+<tr class="hover:bg-bg-muted/70 transition-colors">
+<td class="py-3 px-3 text-center">
+<input class="accent-primary-container rounded" type="checkbox"/>
+</td>
+<td class="py-3 px-3">
+<div class="flex flex-col">
+<span class="font-mono-md text-mono-md text-text-main font-semibold">INC-8939</span>
+<span class="font-mono-sm text-[11px] text-text-muted">13:58:11 UTC</span>
+</div>
+</td>
+<td class="py-3 px-3">
+<span class="inline-flex items-center gap-1 px-space-xs py-0.5 rounded bg-surface-container text-primary font-label-sm text-label-sm font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+                    FTP Patator
+                  </span>
+<div class="text-[11px] text-text-muted font-mono-sm mt-0.5">Credential Stuffing</div>
+</td>
+<td class="py-3 px-3">
+<div class="font-mono-sm text-mono-sm text-text-main">45.142.120.9:39014</div>
+<div class="flex items-center gap-1 text-[11px] text-text-muted mt-0.5">
+<span class="px-1 rounded bg-bg-muted font-mono-sm text-[10px] text-status-warning font-bold">NL</span>
+<span>Bulletproof VPS</span>
+</div>
+</td>
+<td class="py-3 px-3">
+<div class="font-mono-sm text-mono-sm text-text-main">10.0.0.2:21</div>
+<div class="text-[11px] text-text-muted">Archive SFTP Server</div>
+</td>
+<td class="py-3 px-3 text-right">
+<span class="font-mono-md text-mono-md text-status-critical font-bold">97.8%</span>
+<div class="text-[10px] text-text-muted font-mono-sm">Ada: 95.3%</div>
+</td>
+<td class="py-3 px-3 text-center">
+<span class="px-2 py-0.5 rounded-full bg-status-benign-bg text-tertiary text-label-sm font-label-sm font-semibold whitespace-nowrap">
+                    Mitigated
+                  </span>
+</td>
+<td class="py-3 px-3 text-right">
+<button class="px-2 py-1 rounded bg-bg-muted text-text-body hover:bg-surface-container text-label-sm font-label-sm shadow-sm transition-all" onclick="selectIncident('INC-8939', 'FTP Patator', '45.142.120.9:39014', '10.0.0.2:21', '97.8%')" type="button">
+                    Detail
+                  </button>
+</td>
+</tr>
+<!-- Row 4: INC-8938 Slowloris -->
+<tr class="hover:bg-bg-muted/70 transition-colors">
+<td class="py-3 px-3 text-center">
+<input class="accent-primary-container rounded" type="checkbox"/>
+</td>
+<td class="py-3 px-3">
+<div class="flex flex-col">
+<span class="font-mono-md text-mono-md text-text-main font-semibold">INC-8938</span>
+<span class="font-mono-sm text-[11px] text-text-muted">13:52:05 UTC</span>
+</div>
+</td>
+<td class="py-3 px-3">
+<span class="inline-flex items-center gap-1 px-space-xs py-0.5 rounded bg-status-critical-bg text-status-critical font-label-sm text-label-sm font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-status-critical"></span>
+                    Slowloris
+                  </span>
+<div class="text-[11px] text-text-muted font-mono-sm mt-0.5">Thread Exhaustion</div>
+</td>
+<td class="py-3 px-3">
+<div class="font-mono-sm text-mono-sm text-text-main">103.249.70.18:51221</div>
+<div class="flex items-center gap-1 text-[11px] text-text-muted mt-0.5">
+<span class="px-1 rounded bg-bg-muted font-mono-sm text-[10px] text-status-critical font-bold">VN</span>
+<span>Known Botnet ASN</span>
+</div>
+</td>
+<td class="py-3 px-3">
+<div class="font-mono-sm text-mono-sm text-text-main">10.0.0.1:443</div>
+<div class="text-[11px] text-text-muted">Core Web Gateway</div>
+</td>
+<td class="py-3 px-3 text-right">
+<span class="font-mono-md text-mono-md text-status-warning font-bold">96.4%</span>
+<div class="text-[10px] text-text-muted font-mono-sm">LGBM: 97.2%</div>
+</td>
+<td class="py-3 px-3 text-center">
+<span class="px-2 py-0.5 rounded-full bg-bg-muted text-text-muted text-label-sm font-label-sm font-semibold whitespace-nowrap">
+                    Review FP
+                  </span>
+</td>
+<td class="py-3 px-3 text-right">
+<button class="px-2 py-1 rounded bg-bg-muted text-text-body hover:bg-surface-container text-label-sm font-label-sm shadow-sm transition-all" onclick="selectIncident('INC-8938', 'Slowloris', '103.249.70.18:51221', '10.0.0.1:443', '96.4%')" type="button">
+                    Detail
+                  </button>
+</td>
+</tr>
+<!-- Row 5: INC-8937 Web SQL Injection -->
+<tr class="hover:bg-bg-muted/70 transition-colors">
+<td class="py-3 px-3 text-center">
+<input class="accent-primary-container rounded" type="checkbox"/>
+</td>
+<td class="py-3 px-3">
+<div class="flex flex-col">
+<span class="font-mono-md text-mono-md text-text-main font-semibold">INC-8937</span>
+<span class="font-mono-sm text-[11px] text-text-muted">13:49:50 UTC</span>
+</div>
+</td>
+<td class="py-3 px-3">
+<span class="inline-flex items-center gap-1 px-space-xs py-0.5 rounded bg-status-critical-bg text-status-critical font-label-sm text-label-sm font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-status-critical"></span>
+                    Web SQLi
+                  </span>
+<div class="text-[11px] text-text-muted font-mono-sm mt-0.5">Stacked Queries</div>
+</td>
+<td class="py-3 px-3">
+<div class="font-mono-sm text-mono-sm text-text-main">194.26.29.112:44102</div>
+<div class="flex items-center gap-1 text-[11px] text-text-muted mt-0.5">
+<span class="px-1 rounded bg-bg-muted font-mono-sm text-[10px] text-status-critical font-bold">DE</span>
+<span>Hosting Provider</span>
+</div>
+</td>
+<td class="py-3 px-3">
+<div class="font-mono-sm text-mono-sm text-text-main">10.0.0.3:8080</div>
+<div class="text-[11px] text-text-muted">Billing Microservice</div>
+</td>
+<td class="py-3 px-3 text-right">
+<span class="font-mono-md text-mono-md text-status-critical font-bold">99.1%</span>
+<div class="text-[10px] text-text-muted font-mono-sm">XGB: 99.4%</div>
+</td>
+<td class="py-3 px-3 text-center">
+<span class="px-2 py-0.5 rounded-full bg-status-critical-bg text-status-critical text-label-sm font-label-sm font-semibold whitespace-nowrap">
+                    Blocked
+                  </span>
+</td>
+<td class="py-3 px-3 text-right">
+<button class="px-2 py-1 rounded bg-bg-muted text-text-body hover:bg-surface-container text-label-sm font-label-sm shadow-sm transition-all" onclick="selectIncident('INC-8937', 'Web SQLi', '194.26.29.112:44102', '10.0.0.3:8080', '99.1%')" type="button">
+                    Detail
+                  </button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Pagination & Triage Summary -->
+<div class="flex flex-col sm:flex-row items-center justify-between gap-space-sm pt-space-sm text-caption font-caption text-text-muted">
+<div class="flex items-center gap-2">
+<span>Page 1 of 83</span>
+<span class="inline-block w-1 h-1 rounded-full bg-text-muted"></span>
+<span>Batch actions ready for 1 selected record</span>
+</div>
+<div class="flex items-center gap-1">
+<button class="px-2 py-1 rounded bg-bg-muted hover:bg-surface-container text-text-main font-label-sm" type="button">Prev</button>
+<button class="px-2.5 py-1 rounded bg-primary-container text-text-inverse font-label-sm" type="button">1</button>
+<button class="px-2.5 py-1 rounded bg-bg-muted hover:bg-surface-container text-text-main font-label-sm" type="button">2</button>
+<button class="px-2.5 py-1 rounded bg-bg-muted hover:bg-surface-container text-text-main font-label-sm" type="button">3</button>
+<button class="px-2 py-1 rounded bg-bg-muted hover:bg-surface-container text-text-main font-label-sm" type="button">Next</button>
+</div>
+</div>
+<!-- Telemetry Live Chart Snippet: Flow Packet Arrival Sparkline -->
+<div class="mt-space-md p-space-md rounded-xl bg-bg-muted flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<span class="text-caption font-caption text-text-muted uppercase tracking-wider font-semibold">Real-time Anomaly Entropy Spectrum (Last 60s)</span>
+<span class="font-mono-sm text-mono-sm text-status-critical">Entropy: 4.88 bit/sym</span>
+</div>
+<div class="w-full h-14 flex items-end gap-1">
+<div class="w-full bg-surface-container h-[20%] rounded-t"></div>
+<div class="w-full bg-surface-container h-[25%] rounded-t"></div>
+<div class="w-full bg-surface-container h-[22%] rounded-t"></div>
+<div class="w-full bg-surface-container h-[30%] rounded-t"></div>
+<div class="w-full bg-surface-container h-[28%] rounded-t"></div>
+<div class="w-full bg-surface-container h-[35%] rounded-t"></div>
+<div class="w-full bg-status-warning/60 h-[55%] rounded-t"></div>
+<div class="w-full bg-status-warning/70 h-[65%] rounded-t"></div>
+<div class="w-full bg-status-critical h-[95%] rounded-t animate-pulse"></div>
+<div class="w-full bg-status-critical h-[100%] rounded-t"></div>
+<div class="w-full bg-status-critical h-[92%] rounded-t"></div>
+<div class="w-full bg-status-critical/80 h-[88%] rounded-t"></div>
+<div class="w-full bg-status-warning/70 h-[60%] rounded-t"></div>
+<div class="w-full bg-surface-container h-[30%] rounded-t"></div>
+<div class="w-full bg-surface-container h-[25%] rounded-t"></div>
+<div class="w-full bg-surface-container h-[20%] rounded-t"></div>
+</div>
+</div>
+</div>
+<!-- Right Panel: Deep Forensic Inspection Drawer (Open State) -->
+<div class="lg:col-span-5 flex flex-col gap-space-md bg-bg-surface p-space-lg rounded-xl shadow-md" id="drawerContainer">
+<!-- Drawer Header -->
+<div class="flex items-start justify-between pb-space-xs">
+<div>
+<div class="flex items-center gap-2">
+<span class="font-mono-md text-mono-md text-text-main font-bold" id="drawerIncidentId">INC-8941</span>
+<span class="px-2 py-0.5 rounded bg-status-critical-bg text-status-critical font-label-sm text-label-sm font-bold" id="drawerClassification">DoS Hulk</span>
+<span class="px-2 py-0.5 rounded bg-bg-muted font-mono-sm text-mono-sm text-text-muted">TCP Flow #71092</span>
+</div>
+<p class="font-caption text-caption text-text-muted mt-1">Deep inspection session active • CICIDS2017 Feature Extraction</p>
+</div>
+<button class="p-1 rounded-lg text-text-muted hover:text-text-main hover:bg-bg-muted" onclick="notifyAction('Drawer minimised to queue')" type="button">
+<span class="material-symbols-outlined text-lg">close</span>
+</button>
+</div>
+<!-- 5-Tuple Visual Layout Container -->
+<div class="p-space-md rounded-xl bg-bg-muted flex flex-col gap-space-sm">
+<div class="flex items-center justify-between text-caption font-caption text-text-muted">
+<span class="font-semibold uppercase tracking-wider">Flow 5-Tuple Topology</span>
+<span class="font-mono-sm text-mono-sm px-1.5 py-0.5 rounded bg-bg-surface text-primary-container font-bold">PROTO: TCP (6)</span>
+</div>
+<div class="grid grid-cols-5 items-center gap-1 text-center py-1">
+<!-- Source Node -->
+<div class="col-span-2 flex flex-col items-start bg-bg-surface p-2.5 rounded-lg shadow-sm">
+<span class="text-[10px] uppercase font-semibold text-text-muted">Source (Attacker)</span>
+<span class="font-mono-sm text-mono-sm text-status-critical font-bold mt-0.5 truncate w-full text-left" id="drawerSrcIp">185.220.101.5</span>
+<div class="flex items-center gap-1 mt-1 text-[11px] font-mono-sm text-text-muted">
+<span class="px-1 rounded bg-status-critical-bg text-status-critical text-[9px] font-bold">PORT 49152</span>
+<span>Tor/RU</span>
+</div>
+</div>
+<!-- Direction Indicator SVG -->
+<div class="col-span-1 flex flex-col items-center justify-center">
+<div class="w-8 h-8 rounded-full bg-status-critical-bg flex items-center justify-center text-status-critical">
+<span class="material-symbols-outlined text-base animate-pulse">forward</span>
+</div>
+<span class="font-mono-sm text-[10px] text-status-critical mt-1 font-bold">894 pkts/s</span>
+</div>
+<!-- Destination Node -->
+<div class="col-span-2 flex flex-col items-end bg-bg-surface p-2.5 rounded-lg shadow-sm">
+<span class="text-[10px] uppercase font-semibold text-text-muted">Destination (Target)</span>
+<span class="font-mono-sm text-mono-sm text-primary font-bold mt-0.5 truncate w-full text-right" id="drawerDstIp">10.0.0.1</span>
+<div class="flex items-center gap-1 mt-1 text-[11px] font-mono-sm text-text-muted">
+<span>Core Gateway</span>
+<span class="px-1 rounded bg-surface-container text-primary text-[9px] font-bold">PORT 80 (HTTP)</span>
+</div>
+</div>
+</div>
+</div>
+<!-- MITRE ATT&CK & Threat Intelligence Card -->
+<div class="p-space-md rounded-xl bg-surface-container-low flex flex-col gap-space-xs">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm text-text-main font-semibold flex items-center gap-1.5">
+<span class="material-symbols-outlined text-status-critical text-base">radar</span>
+              MITRE ATT&amp;CK Mapping
+            </span>
+<span class="px-2 py-0.5 rounded bg-bg-surface text-text-main font-mono-sm text-mono-sm font-semibold">T1499.003</span>
+</div>
+<div class="text-body-sm font-body-sm text-text-body mt-1">
+<strong>Endpoint Denial of Service: Application Exhaustion Flood.</strong>
+            High-rate HTTP GET queries with randomized User-Agent strings designed to bypass reverse-proxy caches and consume worker processes.
+          </div>
+<div class="flex flex-wrap gap-1.5 mt-2">
+<span class="px-2 py-0.5 rounded bg-bg-surface text-text-muted text-[11px] font-mono-sm">Tactic: Impact</span>
+<span class="px-2 py-0.5 rounded bg-bg-surface text-text-muted text-[11px] font-mono-sm">Vector: L7 Web Application</span>
+<span class="px-2 py-0.5 rounded bg-bg-surface text-text-muted text-[11px] font-mono-sm">Known C2: AlienVault Pulse #9284</span>
+</div>
+</div>
+<!-- Explainable AI (SHAP) Feature Contribution Bars -->
+<div class="p-space-md rounded-xl bg-bg-muted flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-primary-container text-base">psychology</span>
+<h3 class="font-headline-sm text-headline-sm text-text-main font-semibold">SHAP Feature Attribution</h3>
+</div>
+<span class="font-mono-sm text-mono-sm text-text-muted">TreeExplainer (k=5)</span>
+</div>
+<p class="font-caption text-caption text-text-muted">
+            Relative impact of CICIDS2017 engineered features pushing prediction toward <strong>Malicious (+SHAP)</strong> or Benign (-SHAP).
+          </p>
+<!-- Divergent Bar Chart 1 -->
+<div class="flex flex-col gap-1 mt-1">
+<div class="flex justify-between font-mono-sm text-mono-sm">
+<span class="text-text-main font-medium">Bwd Packet Length Std</span>
+<span class="text-status-critical font-bold">+0.42 SHAP</span>
+</div>
+<div class="w-full bg-surface-container-high h-2.5 rounded-full overflow-hidden flex">
+<div class="bg-status-critical h-full rounded-full" style="width: 84%;"></div>
+</div>
+</div>
+<!-- Divergent Bar Chart 2 -->
+<div class="flex flex-col gap-1">
+<div class="flex justify-between font-mono-sm text-mono-sm">
+<span class="text-text-main font-medium">Flow IAT Min</span>
+<span class="text-status-critical font-bold">+0.31 SHAP</span>
+</div>
+<div class="w-full bg-surface-container-high h-2.5 rounded-full overflow-hidden flex">
+<div class="bg-status-critical h-full rounded-full" style="width: 62%;"></div>
+</div>
+</div>
+<!-- Divergent Bar Chart 3 -->
+<div class="flex flex-col gap-1">
+<div class="flex justify-between font-mono-sm text-mono-sm">
+<span class="text-text-main font-medium">Fwd Header Length</span>
+<span class="text-status-warning font-bold">+0.18 SHAP</span>
+</div>
+<div class="w-full bg-surface-container-high h-2.5 rounded-full overflow-hidden flex">
+<div class="bg-status-warning h-full rounded-full" style="width: 36%;"></div>
+</div>
+</div>
+<!-- Divergent Bar Chart 4 -->
+<div class="flex flex-col gap-1">
+<div class="flex justify-between font-mono-sm text-mono-sm">
+<span class="text-text-main font-medium">Packet Length Mean</span>
+<span class="text-status-warning font-bold">+0.12 SHAP</span>
+</div>
+<div class="w-full bg-surface-container-high h-2.5 rounded-full overflow-hidden flex">
+<div class="bg-status-warning h-full rounded-full" style="width: 24%;"></div>
+</div>
+</div>
+<!-- Divergent Bar Chart 5 (Negative Impact) -->
+<div class="flex flex-col gap-1">
+<div class="flex justify-between font-mono-sm text-mono-sm">
+<span class="text-text-main font-medium">Flow Duration</span>
+<span class="text-status-benign font-bold">-0.05 SHAP</span>
+</div>
+<div class="w-full bg-surface-container-high h-2.5 rounded-full overflow-hidden flex justify-end">
+<div class="bg-status-benign h-full rounded-full" style="width: 12%;"></div>
+</div>
+</div>
+</div>
+<!-- Ensemble Confidence Consensus Breakdown -->
+<div class="grid grid-cols-3 gap-2">
+<div class="p-2.5 rounded-lg bg-bg-muted flex flex-col items-center text-center">
+<span class="text-[10px] font-caption text-text-muted font-semibold uppercase">XGBoost v2</span>
+<span class="font-mono-md text-mono-md text-status-critical font-bold mt-0.5">99.8%</span>
+<span class="text-[10px] text-text-muted">Weight 0.45</span>
+</div>
+<div class="p-2.5 rounded-lg bg-bg-muted flex flex-col items-center text-center">
+<span class="text-[10px] font-caption text-text-muted font-semibold uppercase">Random Forest</span>
+<span class="font-mono-md text-mono-md text-status-critical font-bold mt-0.5">99.4%</span>
+<span class="text-[10px] text-text-muted">Weight 0.35</span>
+</div>
+<div class="p-2.5 rounded-lg bg-bg-muted flex flex-col items-center text-center">
+<span class="text-[10px] font-caption text-text-muted font-semibold uppercase">AdaBoost Guard</span>
+<span class="font-mono-md text-mono-md text-status-warning font-bold mt-0.5">94.1%</span>
+<span class="text-[10px] text-text-muted">Weight 0.20</span>
+</div>
+</div>
+<!-- One-Click Instant Remediation Console -->
+<div class="p-space-md rounded-xl bg-inverse-surface text-inverse-on-surface flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-status-critical text-base">security_update_warning</span>
+<span class="font-headline-sm text-headline-sm text-text-inverse font-semibold">Remediation Console</span>
+</div>
+<span class="font-mono-sm text-[11px] text-inverse-primary">Tier-3 Authorized</span>
+</div>
+<!-- Live Firewall CLI Code Preview -->
+<div class="p-2 rounded bg-black/40 font-mono-sm text-mono-sm text-tertiary-fixed flex items-center justify-between">
+<code id="cliCommand">iptables -A INPUT -s 185.220.101.5 -j DROP</code>
+<button class="text-text-muted hover:text-text-inverse text-[11px] uppercase font-semibold" onclick="copyCli()" type="button">Copy</button>
+</div>
+<!-- Action Buttons Grid -->
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-1">
+<button class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded bg-status-critical hover:bg-error text-on-error font-label-md text-label-md font-semibold transition-all" onclick="notifyAction('Host IP 185.220.101.5 blocked across Palo Alto &amp; Cisco ASA Edge')" type="button">
+<span class="material-symbols-outlined text-base">gavel</span>
+<span>Block IP on Edge Firewalls</span>
+</button>
+<button class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded bg-bg-muted/10 hover:bg-bg-muted/20 text-text-inverse font-label-md text-label-md transition-all" onclick="notifyAction('WireShark PCAP (14.2 KB) stream initiated')" type="button">
+<span class="material-symbols-outlined text-base">file_download</span>
+<span>Download PCAP (14.2 KB)</span>
+</button>
+<button class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded bg-bg-muted/10 hover:bg-bg-muted/20 text-text-inverse font-label-md text-label-md transition-all" onclick="notifyAction('IOC submitted to AlienVault OTX &amp; VirusTotal')" type="button">
+<span class="material-symbols-outlined text-base">public</span>
+<span>Submit to VirusTotal / OTX</span>
+</button>
+<button class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded bg-bg-muted/10 hover:bg-bg-muted/20 text-tertiary-fixed font-label-md text-label-md transition-all" onclick="notifyAction('Marked as FP: Added to Human-in-the-Loop retraining bucket')" type="button">
+<span class="material-symbols-outlined text-base">thumb_up</span>
+<span>Mark Benign &amp; Retrain</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Notification Toast (Ephemeral Micro-interaction) -->
+<div class="fixed bottom-6 right-6 hidden z-50 bg-inverse-surface text-inverse-on-surface px-space-md py-space-sm rounded-lg shadow-xl border border-border-default/20 flex items-center gap-2" id="toastNotification">
+<span class="material-symbols-outlined text-status-benign text-base">check_circle</span>
+<span class="font-body-sm text-body-sm" id="toastMessage">Action executed successfully.</span>
+</div>
+</div>
+<script>
+    // Micro-interactions & reactive handlers
+    function notifyAction(msg) {
+      const toast = document.getElementById('toastNotification');
+      const msgElem = document.getElementById('toastMessage');
+      if (toast && msgElem) {
+        msgElem.textContent = msg;
+        toast.classList.remove('hidden');
+        setTimeout(() => {
+          toast.classList.add('hidden');
+        }, 3200);
+      }
+    }
+
+    function selectIncident(id, name, src, dst, conf) {
+      document.getElementById('drawerIncidentId').textContent = id;
+      document.getElementById('drawerClassification').textContent = name;
+      document.getElementById('drawerSrcIp').textContent = src.split(':')[0];
+      document.getElementById('drawerDstIp').textContent = dst.split(':')[0];
+      document.getElementById('cliCommand').textContent = 'iptables -A INPUT -s ' + src.split(':')[0] + ' -j DROP';
+      notifyAction('Loaded incident ' + id + ' into Deep Forensic Drawer');
+    }
+
+    function quickFilter(val) {
+      const inp = document.getElementById('ipSearchInput');
+      if (inp) {
+        inp.value = val;
+        notifyAction('Query filter updated to: ' + val);
+      }
+    }
+
+    function clearFilters() {
+      const inp = document.getElementById('ipSearchInput');
+      if (inp) inp.value = '';
+      notifyAction('Filters reset to default stream parameters');
+    }
+
+    function copyCli() {
+      const text = document.getElementById('cliCommand').textContent;
+      navigator.clipboard.writeText(text).then(() => {
+        notifyAction('CLI command copied to clipboard');
+      }).catch(() => {
+        notifyAction('Command ready: ' + text);
+      });
+    }
+
+    function setTimeTab(btn) {
+      const parent = btn.parentElement;
+      const buttons = parent.querySelectorAll('button');
+      buttons.forEach(b => {
+        b.className = 'px-space-md py-1 rounded text-text-muted hover:text-text-main';
+      });
+      btn.className = 'px-space-md py-1 rounded bg-bg-surface text-text-main font-semibold shadow-sm';
+      notifyAction('Temporal window adjusted to: ' + btn.textContent);
+    }
+
+    function setSeverity(btn, type) {
+      notifyAction('Filtered dataset for: ' + type.toUpperCase() + ' threats');
+    }
+  </script>
+</div></main><footer class="w-full bg-bg-surface border-t border-border-default py-space-md"><div class="max-w-[1600px] mx-auto px-margin-desktop flex flex-col sm:flex-row items-center justify-between gap-space-sm text-caption font-caption text-text-muted"><div>AEGIS-NIDS Core v4.2.1 • Trained on CICIDS2017 &amp; CSE-CIC-IDS2018 Datasets • Zero False Positive Tolerant</div><div>Classification Engine Latency: <span class="font-mono-sm text-mono-sm text-status-benign">11.2ms</span> | Architecture: Random Forest + LightGBM Ensemble</div></div></footer></body></html>
