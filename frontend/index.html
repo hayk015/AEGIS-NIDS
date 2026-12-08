@@ -4,6 +4,9 @@
   <meta charset="utf-8"/>
   <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
   <title>AEGIS-NIDS | Enterprise Threat Intelligence & ML Ensemble Defense</title>
+  <meta name="description" content="Enterprise Threat Intelligence & ML Ensemble Network Intrusion Detection and Prevention Dashboard"/>
+  <meta property="og:title" content="AEGIS-NIDS"/>
+  <meta property="og:description" content="Enterprise Threat Intelligence & ML Ensemble Network Intrusion Detection and Prevention Dashboard"/>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
@@ -1056,7 +1059,7 @@
           
           <div>
             <label class="block text-xs font-mono-code text-text-muted mb-1">API Base URL</label>
-            <input type="text" id="cfg-api-url" value="http://localhost:8000" class="w-full px-3 py-2 rounded-lg bg-bg-muted border border-border-default font-mono-code text-xs outline-none"/>
+            <input type="text" id="cfg-api-url" value="" class="w-full px-3 py-2 rounded-lg bg-bg-muted border border-border-default font-mono-code text-xs outline-none"/>
           </div>
 
           <div>
@@ -1687,7 +1690,7 @@
   <script>
     // --- Application State ---
     const STATE = {
-      apiBase: window.location.origin.includes('8000') ? window.location.origin : 'http://localhost:8000',
+      apiBase: (window.AEGIS_CONFIG && window.AEGIS_CONFIG.apiBase) || window.location.origin,
       activeTab: 'soc-dashboard',
       isIngesting: true,
       pollIntervalMs: 1000,
@@ -2181,7 +2184,7 @@
       if (diagAlert) diagAlert.classList.add('hidden');
 
       try {
-        const apiBase = STATE.apiBase || 'http://localhost:8000';
+        const apiBase = STATE.apiBase || window.location.origin;
         const resp = await fetch(`${apiBase}/api/probe?ip=${encodeURIComponent(ip)}&port=${encodeURIComponent(port)}&allow_local=1`);
         if (!resp.ok) {
           throw new Error(`Probe failed with HTTP ${resp.status}`);
@@ -2780,7 +2783,7 @@
 
     async function loadXaiModelsData() {
       try {
-        const apiBase = (window.AEGIS_CONFIG && window.AEGIS_CONFIG.apiBase) || 'http://localhost:8000';
+        const apiBase = STATE.apiBase || (window.AEGIS_CONFIG && window.AEGIS_CONFIG.apiBase) || window.location.origin;
         const resp = await fetch(`${apiBase}/api/explain/models`);
         if (resp.ok) {
           LIVE_EXPLAIN_MODELS = await resp.json();
@@ -2893,10 +2896,11 @@
       const target = (CURRENT_XAI_MODEL === 'all') ? 'xgboost' : CURRENT_XAI_MODEL;
       showToast(`Switching active engine to: ${target.toUpperCase()}...`, 'info');
       try {
-        const apiBase = (window.AEGIS_CONFIG && window.AEGIS_CONFIG.apiBase) || 'http://localhost:8000';
+        const apiBase = STATE.apiBase || (window.AEGIS_CONFIG && window.AEGIS_CONFIG.apiBase) || window.location.origin;
+        await ensureApiToken();
         const resp = await fetch(`${apiBase}/api/models/switch`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: authHeaders(),
           body: JSON.stringify({ model: target })
         });
         if (resp.ok) {
@@ -4152,6 +4156,10 @@
 
     // --- Bootstrapping ---
     window.addEventListener('DOMContentLoaded', () => {
+      const apiUrlInput = document.getElementById('cfg-api-url');
+      if (apiUrlInput && !apiUrlInput.value) {
+        apiUrlInput.value = STATE.apiBase;
+      }
       // Check URL hash
       const hash = window.location.hash.replace('#', '') || 'soc-dashboard';
       if (hash) {

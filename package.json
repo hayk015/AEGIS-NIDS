@@ -1,0 +1,22 @@
+{
+  "name": "aegis-nids",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "AEGIS-NIDS Enterprise Threat Intelligence & ML Ensemble Network Intrusion Detection System",
+  "scripts": {
+    "dev": "tsx server.ts",
+    "start": "tsx server.ts",
+    "build": "tsc --noEmit",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "tsx": "^4.19.3"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.10.5",
+    "typescript": "^5.7.3"
+  }
+}

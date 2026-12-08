@@ -1,0 +1,5 @@
+{
+  "name": "AEGIS-NIDS",
+  "description": "Enterprise Threat Intelligence & ML Ensemble Network Intrusion Detection and Prevention Dashboard",
+  "requestFramePermissions": []
+}
