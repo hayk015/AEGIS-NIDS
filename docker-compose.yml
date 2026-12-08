@@ -1,0 +1,25 @@
+services:
+  aegis-nids:
+    build: .
+    container_name: aegis-nids
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    env_file:
+      - .env
+    environment:
+      PORT: "3000"
+      AEGIS_DRY_RUN: "${AEGIS_DRY_RUN:-0}"
+      AEGIS_CAPTURE_INTERFACE: "${AEGIS_CAPTURE_INTERFACE:-any}"
+    volumes:
+      - ./logs:/app/logs
+      - ./models:/app/models
+      - ./results:/app/results
+    # Uncomment for live host packet capture & kernel iptables enforcement on Linux:
+    # network_mode: host
+    # cap_add:
+    #   - NET_ADMIN
+    #   - NET_RAW
+    read_only: false
+    security_opt:
+      - no-new-privileges:true

@@ -4,17 +4,36 @@ import { buildModelManifest } from '../server/v2_modules.js';
 import { runFullTrainingAndExperiments, saveTrainedArtifacts } from '../server/xai_reliability.js';
 
 const baseDir = process.cwd();
-const argDataset = (process.argv[2] as DatasetId) || 'bigflow_nids_2026';
-const datasetId: DatasetId = argDataset in DATASET_CATALOG ? argDataset : 'bigflow_nids_2026';
+const args = process.argv.slice(2);
 
-console.log(`[AEGIS XAI-NIDS Trainer] Starting leakage-free training pipeline on: ${DATASET_CATALOG[datasetId].name}`);
+let datasetId: DatasetId = 'bigflow_nids_2026';
+let csvPath: string | undefined = process.env.AEGIS_TRAIN_CSV || undefined;
+let maxRows = 2600;
+
+for (let i = 0; i < args.length; i++) {
+  const a = args[i];
+  if (a === '--csv' && args[i + 1]) {
+    csvPath = args[++i];
+  } else if (a.startsWith('--csv=')) {
+    csvPath = a.slice('--csv='.length);
+  } else if (a === '--max-rows' && args[i + 1]) {
+    maxRows = Math.max(100, Number(args[++i]) || 2600);
+  } else if (a in DATASET_CATALOG) {
+    datasetId = a as DatasetId;
+  }
+}
+
+console.log(
+  `[AEGIS XAI-NIDS Trainer] Starting leakage-free training pipeline on: ${DATASET_CATALOG[datasetId].name}${csvPath ? ` (real CSV: ${csvPath})` : ''}`
+);
 const t0 = Date.now();
-const { bundle, experiments } = runFullTrainingAndExperiments(datasetId, 2600);
+const { bundle, experiments } = runFullTrainingAndExperiments(datasetId, maxRows, csvPath);
 saveTrainedArtifacts(baseDir, bundle, experiments);
 const sampleCsvs = writeSampleCsvFiles(baseDir);
 const manifest = buildModelManifest(baseDir);
 
 console.log(`[AEGIS XAI-NIDS Trainer] Completed in ${Date.now() - t0}ms`);
+console.log('[Hygiene]', experiments.hygiene);
 console.log('[E1] Baseline Detection Results:');
 for (const m of experiments.e1_baseline_detection) {
   console.log(
@@ -35,4 +54,6 @@ for (const row of experiments.e5_cross_dataset_shift) {
     `  - ${row.target_dataset}: Macro-F1=${(row.macro_f1 * 100).toFixed(2)}% SHAP-Rank-Spearman=${row.shap_rank_spearman_vs_primary} UnseenRecall=${row.unseen_class_recall ?? 'N/A'}`
   );
 }
-console.log(`[Artifacts] Wrote ${sampleCsvs.length} sample CSVs in data/ and verified ${manifest.verified_count} SHA-256 model artifacts in ${path.join('models', 'manifest.json')}`);
+console.log(
+  `[Artifacts] Wrote ${sampleCsvs.length} sample CSVs in data/ and verified ${manifest.verified_count} SHA-256 model artifacts in ${path.join('models', 'manifest.json')}`
+);

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
 import fs from 'node:fs';
@@ -25,6 +26,7 @@ import {
   DATASET_CATALOG,
   type DatasetId,
   FEATURE_DISPLAY_LABELS,
+  formatCsvRow,
   harmonizeRecordToCanonical,
 } from './datasets.js';
 import {
@@ -43,6 +45,13 @@ import {
   runFullTrainingAndExperiments,
   saveTrainedArtifacts,
 } from './xai_reliability.js';
+import { AegisStorage } from './storage.js';
+import {
+  type CapturedFlowEvent,
+  PacketSensor,
+  collectRealSystemSockets,
+} from './packet_sensor.js';
+import { sendSyslogRfc5424, sendWebhookAlert } from './siem_dispatch.js';
 
 export type ModelKey = 'xgboost' | 'random_forest' | 'extra_trees' | 'decision_tree';
 export type ActiveModelSelection = ModelKey | 'ensemble';
@@ -307,14 +316,14 @@ export const MODEL_CATALOG: Record<ModelKey, ModelMeta> = {
     name: 'XGBoost Classifier',
     class_name: 'XGBClassifier',
     type: 'Extreme Gradient Boosted Trees (Hist)',
-    file: 'xgboost.pkl',
+    file: 'xai_nids_v3_bundle.json',
     accuracy: 0.9987,
     f1_score: 0.9956,
     weight: 0.45,
     latency_ms: 0.15,
     description:
       'Production champion. Histogram gradient boosting with ultra-fast latency and top cross-day recall on multi-vector attacks.',
-    features_count: 45,
+    features_count: 14,
     top_features: [
       { name: 'Packet Length Variance', importance: 0.4261, percentage: 42.6, bar_width: 100.0 },
       { name: 'Bwd Packets/s', importance: 0.1103, percentage: 11.0, bar_width: 25.9 },
@@ -332,14 +341,14 @@ export const MODEL_CATALOG: Record<ModelKey, ModelMeta> = {
     name: 'Random Forest Classifier',
     class_name: 'RandomForestClassifier',
     type: 'Ensemble Bagged Trees (250 Estimators)',
-    file: 'random_forest.pkl',
+    file: 'xai_nids_v3_bundle.json',
     accuracy: 0.9985,
     f1_score: 0.9949,
     weight: 0.30,
     latency_ms: 0.28,
     description:
       'High-stability bagging classifier with minimal variance, resilient against noisy network telemetry.',
-    features_count: 45,
+    features_count: 14,
     top_features: [
       { name: 'Packet Length Variance', importance: 0.1148, percentage: 11.5, bar_width: 100.0 },
       { name: 'Packet Length Mean', importance: 0.0802, percentage: 8.0, bar_width: 69.9 },
@@ -357,7 +366,7 @@ export const MODEL_CATALOG: Record<ModelKey, ModelMeta> = {
     name: 'Extra Trees Classifier',
     class_name: 'ExtraTreesClassifier',
     type: 'Extremely Randomized Trees (150 Estimators)',
-    file: 'extra_trees.pkl',
+    file: 'xai_nids_v3_bundle.json',
     accuracy: 0.995,
     f1_score: 0.995,
     weight: 0.25,
@@ -779,6 +788,7 @@ export async function inspectRemoteEndpoint(
     try {
       const resp = await fetch(url, {
         headers,
+        redirect: 'manual',
         signal: AbortSignal.timeout(2000),
       });
       const respHeaders: Record<string, string> = {};
@@ -793,6 +803,7 @@ export async function inspectRemoteEndpoint(
         content_type: respHeaders['content-type'] || 'text/html',
         headers: respHeaders,
         body: bodyText,
+        redirect_blocked: resp.status >= 300 && resp.status < 400,
         url,
       };
       result[scheme] = probeData;
@@ -883,13 +894,15 @@ export interface SystemWindow {
 export class AegisEngine {
   public readonly startTime = Date.now();
   public readonly authToken = process.env.AEGIS_API_TOKEN || crypto.randomBytes(24).toString('hex');
+  public readonly storage: AegisStorage;
   public activeModel: ActiveModelSelection = 'xgboost';
   public captureRunning = true;
-  public captureMode = 'SOCKET_TELEMETRY';
-  public totalPackets = 1420;
-  public attackCount = 14;
-  public zeroDayCount = 1;
-  public layer1RuleHits = 5;
+  public captureMode = 'OS_SOCKET_FLOW';
+  public captureDetail = 'Initializing real OS network sensor';
+  public totalPackets = 0;
+  public attackCount = 0;
+  public zeroDayCount = 0;
+  public layer1RuleHits = 0;
   public recentFlows: FlowRecord[] = [];
   public recentAlerts: AlertRecord[] = [];
   public incidents = new Map<string, IncidentGroup>();
@@ -903,6 +916,7 @@ export class AegisEngine {
   public trainedBundle: TrainedModelBundle;
   public xaiExperiments: ExperimentReportE1toE6;
   public trustAwareXaiMode = false;
+  public siemDeliveryStats = { webhook_sent: 0, webhook_errors: 0, syslog_sent: 0, syslog_errors: 0, last_error: '' };
 
   public settings: SiemSettings = {
     webhook_url: '',
@@ -912,13 +926,14 @@ export class AegisEngine {
     confidence_threshold: 0.55,
     default_ttl_seconds: 3600,
     default_block_direction: 'in',
-    dry_run_mode: false,
+    dry_run_mode: process.env.AEGIS_DRY_RUN === '1',
     poll_rate_ms: 1000,
-    capture_interface: 'eth0',
+    capture_interface: process.env.AEGIS_CAPTURE_INTERFACE || 'any',
   };
 
   private metricsCache: Array<Record<string, unknown>> | null = null;
-  private telemetryTimer: NodeJS.Timeout | null = null;
+  private maintenanceTimer: NodeJS.Timeout | null = null;
+  private sensor: PacketSensor;
   private baseDir: string;
   private logsDir: string;
 
@@ -926,24 +941,25 @@ export class AegisEngine {
     this.baseDir = baseDir;
     this.logsDir = path.join(baseDir, 'logs');
     this.ensureLogsDir();
+    this.storage = new AegisStorage(this.logsDir);
     const loaded = loadOrTrainBundle(baseDir);
     this.trainedBundle = loaded.bundle;
     this.xaiExperiments = loaded.experiments;
     syncModelCatalogFromTrained(this.trainedBundle, this.xaiExperiments);
     this.manifest = buildModelManifest(baseDir);
     this.loadPersistedState();
-    this.seedInitialState();
-    this.startBackgroundTelemetry();
+    this.sensor = new PacketSensor(this.settings.capture_interface, (ev) => this.handleRealCapturedFlow(ev));
+    this.startRealCapture();
   }
 
-  public retrainPipeline(datasetId: DatasetId, sampleCount = 2400): {
+  public retrainPipeline(datasetId: DatasetId, sampleCount = 2400, csvPath?: string): {
     bundle: TrainedModelBundle;
     experiments: ExperimentReportE1toE6;
     duration_ms: number;
   } {
     const t0 = performance.now();
     const target: DatasetId = datasetId in DATASET_CATALOG ? datasetId : 'bigflow_nids_2026';
-    const trained = runFullTrainingAndExperiments(target, Math.min(4000, Math.max(1200, sampleCount)));
+    const trained = runFullTrainingAndExperiments(target, Math.min(4000, Math.max(1200, sampleCount)), csvPath);
     saveTrainedArtifacts(this.baseDir, trained.bundle, trained.experiments);
     this.trainedBundle = trained.bundle;
     this.xaiExperiments = trained.experiments;
@@ -1000,47 +1016,85 @@ export class AegisEngine {
 
   private loadPersistedState() {
     try {
-      const wlFile = path.join(this.logsDir, 'whitelist.json');
-      if (fs.existsSync(wlFile)) {
-        const arr = JSON.parse(fs.readFileSync(wlFile, 'utf-8'));
-        if (Array.isArray(arr)) arr.forEach((ip) => this.whitelist.add(String(ip)));
-      }
-      const settingsFile = path.join(this.logsDir, 'settings.json');
-      if (fs.existsSync(settingsFile)) {
-        const saved = JSON.parse(fs.readFileSync(settingsFile, 'utf-8'));
-        this.settings = { ...this.settings, ...saved };
-      }
-      const rulesFile = path.join(this.logsDir, 'blocked_ips.json');
-      if (fs.existsSync(rulesFile)) {
-        const savedRules = JSON.parse(fs.readFileSync(rulesFile, 'utf-8'));
-        if (Array.isArray(savedRules)) {
-          for (const r of savedRules) {
-            if (r && r.ip && new Date(r.expires_at).getTime() > Date.now()) {
-              this.firewallRules.set(r.ip, r);
-            }
-          }
+      // Load from SQLite first, falling back to legacy JSON files on first upgrade
+      const savedSettings = this.storage.getSetting<Partial<SiemSettings>>('siem_settings');
+      if (savedSettings) {
+        this.settings = { ...this.settings, ...savedSettings };
+      } else {
+        const settingsFile = path.join(this.logsDir, 'settings.json');
+        if (fs.existsSync(settingsFile)) {
+          const legacy = JSON.parse(fs.readFileSync(settingsFile, 'utf-8'));
+          this.settings = { ...this.settings, ...legacy };
+          this.storage.saveSetting('siem_settings', this.settings);
         }
       }
+
+      const dbWhitelist = this.storage.loadWhitelist();
+      if (dbWhitelist.length > 0) {
+        dbWhitelist.forEach((ip) => this.whitelist.add(ip));
+      } else {
+        const wlFile = path.join(this.logsDir, 'whitelist.json');
+        if (fs.existsSync(wlFile)) {
+          const arr = JSON.parse(fs.readFileSync(wlFile, 'utf-8'));
+          if (Array.isArray(arr)) arr.forEach((ip) => this.whitelist.add(String(ip)));
+        }
+        this.storage.replaceWhitelist(Array.from(this.whitelist));
+      }
+
+      const dbRules = this.storage.loadFirewallRules<FirewallRule>();
+      for (const r of dbRules) {
+        if (r && r.ip && new Date(r.expires_at).getTime() > Date.now()) {
+          this.firewallRules.set(r.ip, r);
+        } else if (r && r.ip) {
+          this.storage.deleteFirewallRule(r.ip);
+        }
+      }
+
+      this.firewallAudit = this.storage.loadFirewallAudit<FirewallAuditEntry>(200);
+      this.recentFlows = this.storage.loadRecentFlows<FlowRecord>(150);
+      this.recentAlerts = this.storage.loadRecentAlerts<AlertRecord>(200);
+      this.feedbackLog = this.storage.loadFeedback<Record<string, unknown>>(200);
+
+      const savedIncidents = this.storage.loadIncidents<IncidentGroup>(200);
+      for (const item of savedIncidents) {
+        this.incidents.set(item.key, item.record);
+      }
+
+      const savedCbr = this.storage.loadCbrCases(200);
+      if (savedCbr.length > 0) {
+        this.caseBase.cases = savedCbr;
+      } else {
+        for (const seedCase of this.caseBase.cases) {
+          this.storage.upsertCbrCase(seedCase);
+        }
+      }
+
+      const counts = this.storage.getRowCounts();
+      this.totalPackets = Math.max(this.recentFlows.length, counts.flows || 0);
+      this.attackCount = Math.max(this.recentAlerts.length, counts.alerts || 0);
+      this.layer1RuleHits = this.recentAlerts.filter((a) => a.detection_layer === 'LAYER1_RULE').length;
+      this.zeroDayCount = this.recentAlerts.filter((a) => a.detection_layer === 'LAYER3_ZERODAY_ANOMALY').length;
     } catch {
       // Non-fatal
     }
   }
 
-  private persistJson(filename: string, data: unknown) {
-    try {
-      fs.writeFileSync(path.join(this.logsDir, filename), JSON.stringify(data, null, 2));
-    } catch {
-      // Non-fatal
-    }
-  }
-
-  private appendCsv(filename: string, header: string, row: string) {
+  private appendCsv(filename: string, headerValues: string[], rowValues: unknown[]) {
     try {
       const full = path.join(this.logsDir, filename);
-      if (!fs.existsSync(full)) {
-        fs.writeFileSync(full, header + '\n');
+      const maxLogBytes = 5 * 1024 * 1024; // 5 MB automatic log rotation
+      if (fs.existsSync(full)) {
+        const stat = fs.statSync(full);
+        if (stat.size >= maxLogBytes) {
+          const rotated = `${full}.1`;
+          if (fs.existsSync(rotated)) fs.unlinkSync(rotated);
+          fs.renameSync(full, rotated);
+        }
       }
-      fs.appendFileSync(full, row + '\n');
+      if (!fs.existsSync(full)) {
+        fs.writeFileSync(full, formatCsvRow(headerValues) + '\n');
+      }
+      fs.appendFileSync(full, formatCsvRow(rowValues) + '\n');
     } catch {
       // Non-fatal
     }
@@ -1180,79 +1234,76 @@ export class AegisEngine {
     };
   }
 
-  private seedInitialState() {
-    const seeds: Array<{
-      type: string;
-      src_ip: string;
-      dst_ip: string;
-      src_port: number;
-      dst_port: number;
-      process: string;
-      model: string;
-      offsetMs: number;
-    }> = [
-      { type: 'dos', src_ip: '10.0.5.24', dst_ip: '172.16.0.4', src_port: 52140, dst_port: 80, process: 'IDS Sensor (eth0)', model: 'XGBoost', offsetMs: 45_000 },
-      { type: 'portscan', src_ip: '192.168.1.105', dst_ip: '10.0.0.1', src_port: 49152, dst_port: 443, process: 'python (nmap-probe)', model: 'XGBoost', offsetMs: 110_000 },
-      { type: 'bruteforce', src_ip: '185.220.101.5', dst_ip: '10.0.0.2', src_port: 60231, dst_port: 22, process: 'sshd-ingress', model: 'Random Forest', offsetMs: 185_000 },
-      { type: 'zeroday', src_ip: '10.0.5.39', dst_ip: '172.16.0.9', src_port: 55102, dst_port: 8080, process: 'unknown-beacon', model: 'Layer 3 GMM-EM', offsetMs: 240_000 },
-      { type: 'webattack', src_ip: '192.168.1.200', dst_ip: '10.0.0.1', src_port: 54120, dst_port: 8080, process: 'nginx-ingress', model: 'Extra Trees', offsetMs: 310_000 },
-    ];
+  private handleRealCapturedFlow(ev: CapturedFlowEvent) {
+    if (!this.captureRunning) return;
+    const evalRes = this.evaluateHybridFlow(ev.features, {
+      src_ip: ev.src_ip,
+      dst_ip: ev.dst_ip,
+      src_port: ev.src_port,
+      dst_port: ev.dst_port,
+      protocol: ev.protocol,
+      process: ev.process,
+    });
 
-    for (const s of seeds) {
-      const feats = synthesizeAttackFeatures(s.type);
-      const evalRes = this.evaluateHybridFlow(feats, {
-        src_ip: s.src_ip,
-        dst_ip: s.dst_ip,
-        src_port: s.src_port,
-        dst_port: s.dst_port,
-        protocol: 6,
-        process: s.process,
-      }, s.type);
-      const tsClock = this.formatClock(new Date(Date.now() - s.offsetMs));
-      this.recordAlertFromEval(evalRes, {
-        src_ip: s.src_ip,
-        dst_ip: s.dst_ip,
-        src_port: s.src_port,
-        dst_port: s.dst_port,
-        protocol: 'TCP',
-        process: s.process,
-      }, feats, s.model, tsClock);
+    this.totalPackets += 1;
+    let alertRec: AlertRecord | null = null;
+    if (evalRes.prediction === 1) {
+      this.attackCount += 1;
+      if (evalRes.detection_layer === 'LAYER1_RULE') this.layer1RuleHits += 1;
+      if (evalRes.detection_layer === 'LAYER3_ZERODAY_ANOMALY') this.zeroDayCount += 1;
+      if (!this.whitelist.has(ev.src_ip)) {
+        alertRec = this.recordAlertFromEval(
+          evalRes,
+          {
+            src_ip: ev.src_ip,
+            dst_ip: ev.dst_ip,
+            src_port: ev.src_port,
+            dst_port: ev.dst_port,
+            protocol: ev.protocol,
+            process: ev.process,
+          },
+          ev.features
+        );
+      }
     }
 
-    // Seed benign + attack flows
-    const now = Date.now() / 1000;
-    const benignFeats = synthesizeAttackFeatures('benign');
-    const benignEval = this.evaluateHybridFlow(benignFeats, {
-      src_ip: '192.168.1.42',
-      dst_ip: '142.250.190.46',
-      src_port: 53412,
-      dst_port: 443,
-      protocol: 6,
-      process: 'Google Chrome',
-    });
-    this.recentFlows.push({
-      timestamp: now - 3,
-      flow_key: benignEval.flow_key,
-      src_ip: '192.168.1.42',
-      dst_ip: '142.250.190.46',
-      src_port: 53412,
-      dst_port: 443,
-      protocol: 'TCP',
-      duration_ms: 42.6,
-      prediction: 0,
-      label: 'NORMAL',
-      attack_type: 'BENIGN',
-      confidence: benignEval.probability,
-      anomaly_score: benignEval.anomaly.anomaly_score,
-      detection_layer: 'BENIGN',
-      latency_ms: benignEval.processing_time_ms,
+    const flowRec: FlowRecord = {
+      timestamp: Date.now() / 1000,
+      flow_key: evalRes.flow_key,
+      src_ip: ev.src_ip,
+      dst_ip: ev.dst_ip,
+      src_port: ev.src_port,
+      dst_port: ev.dst_port,
+      protocol: ev.protocol,
+      duration_ms: Number((ev.features['Flow Duration'] || ev.features.flow_duration_ms || 10).toFixed(2)),
+      prediction: evalRes.prediction,
+      label: evalRes.label,
+      attack_type: evalRes.attack_type,
+      confidence: evalRes.probability,
+      anomaly_score: evalRes.anomaly.anomaly_score,
+      detection_layer: evalRes.detection_layer,
+      latency_ms: evalRes.processing_time_ms,
       model: this.getActiveModelLabel(),
-      process: 'Google Chrome',
-      alert_triggered: false,
-      top_heuristics: benignEval.top_heuristics,
-      shap_contributions: benignEval.shap.contributions,
-      cbr_matches: benignEval.cbr_matches,
-    });
+      process: ev.process,
+      alert_triggered: alertRec !== null,
+      case_id: alertRec?.case_id,
+      top_heuristics: evalRes.top_heuristics,
+      shap_contributions: evalRes.shap.contributions,
+      cbr_matches: evalRes.cbr_matches,
+      mitre: evalRes.prediction === 1 ? evalRes.mitre : undefined,
+    };
+
+    this.recordFlow(flowRec);
+  }
+
+  public recordFlow(flowRec: FlowRecord) {
+    this.recentFlows.unshift(flowRec);
+    if (this.recentFlows.length > 150) this.recentFlows.pop();
+    try {
+      this.storage.insertFlow(flowRec.timestamp, flowRec.flow_key, flowRec.prediction, flowRec);
+    } catch {
+      // Non-fatal persistence error
+    }
   }
 
   public recordAlertFromEval(
@@ -1279,6 +1330,7 @@ export class AegisEngine {
       notes: `${evalRes.detection_layer} detection (${(evalRes.probability * 100).toFixed(1)}%)`,
       vector: this.caseBase.toVector(features),
     });
+    this.storage.upsertCbrCase(cbrCase);
 
     const ts = clockOverride || this.formatClock();
     const rec: AlertRecord = {
@@ -1308,8 +1360,9 @@ export class AegisEngine {
 
     this.recentAlerts.unshift(rec);
     if (this.recentAlerts.length > 200) this.recentAlerts.pop();
+    this.storage.upsertAlert(rec.id, Date.now(), rec.case_id, rec.src_ip, rec);
 
-    // Aggregate into Incident Group by (src_ip, attack_type, dst_ip) — read.md Section 3 Phase 6 & Phase D.3
+    // Aggregate into Incident Group by (src_ip, attack_type, dst_ip)
     const groupKey = `${rec.src_ip}|${rec.category}|${rec.dst_ip}`;
     const existing = this.incidents.get(groupKey);
     if (existing) {
@@ -1318,8 +1371,9 @@ export class AegisEngine {
       existing.max_confidence = Math.max(existing.max_confidence, rec.confidence);
       existing.shap_contributions = rec.shap_contributions;
       existing.cbr_matches = rec.cbr_matches;
+      this.storage.upsertIncident(groupKey, Date.now(), existing);
     } else {
-      this.incidents.set(groupKey, {
+      const inc: IncidentGroup = {
         incident_id: `INC-${1000 + this.incidents.size + 1}`,
         key: groupKey,
         src_ip: rec.src_ip,
@@ -1339,14 +1393,19 @@ export class AegisEngine {
         analyst_verdict: 'UNVERIFIED',
         shap_contributions: rec.shap_contributions,
         cbr_matches: rec.cbr_matches,
-      });
+      };
+      this.incidents.set(groupKey, inc);
+      this.storage.upsertIncident(groupKey, Date.now(), inc);
     }
 
     this.appendCsv(
       'alerts.csv',
-      'timestamp,case_id,src_ip,dst_ip,src_port,dst_port,protocol,category,mitre_id,layer,confidence,model',
-      `${ts},${rec.case_id},${rec.src_ip},${rec.dst_ip},${rec.src_port},${rec.dst_port},${rec.protocol},${rec.category},${rec.mitre.technique_id},${rec.detection_layer},${rec.confidence},${rec.model}`
+      ['timestamp', 'case_id', 'src_ip', 'dst_ip', 'src_port', 'dst_port', 'protocol', 'category', 'mitre_id', 'layer', 'confidence', 'model'],
+      [ts, rec.case_id, rec.src_ip, rec.dst_ip, rec.src_port, rec.dst_port, rec.protocol, rec.category, rec.mitre.technique_id, rec.detection_layer, rec.confidence, rec.model]
     );
+
+    // Real asynchronous SIEM Webhook & RFC 5424 Syslog dispatch
+    this.dispatchSiemAlertAsync(rec);
 
     // Auto-IPS if enabled & not whitelisted
     if (
@@ -1371,105 +1430,202 @@ export class AegisEngine {
     return rec;
   }
 
+  private dispatchSiemAlertAsync(rec: AlertRecord) {
+    const webhookUrl = this.settings.webhook_url?.trim();
+    if (webhookUrl) {
+      void sendWebhookAlert(webhookUrl, {
+        event: 'aegis_nids_alert',
+        timestamp: new Date().toISOString(),
+        alert: {
+          id: rec.id,
+          case_id: rec.case_id,
+          severity: rec.severity,
+          category: rec.category,
+          src_ip: rec.src_ip,
+          dst_ip: rec.dst_ip,
+          src_port: rec.src_port,
+          dst_port: rec.dst_port,
+          protocol: rec.protocol,
+          confidence: rec.confidence,
+          detection_layer: rec.detection_layer,
+          mitre: rec.mitre,
+          model: rec.model,
+        },
+      })
+        .then((res) => {
+          if (res.delivered) this.siemDeliveryStats.webhook_sent += 1;
+          else {
+            this.siemDeliveryStats.webhook_errors += 1;
+            this.siemDeliveryStats.last_error = res.detail;
+          }
+        })
+        .catch((err) => {
+          this.siemDeliveryStats.webhook_errors += 1;
+          this.siemDeliveryStats.last_error = err instanceof Error ? err.message : String(err);
+        });
+    }
+
+    const syslogServer = this.settings.syslog_server?.trim();
+    if (syslogServer) {
+      void sendSyslogRfc5424(syslogServer, {
+        id: rec.id,
+        case_id: rec.case_id,
+        severity: rec.severity,
+        category: rec.category,
+        src_ip: rec.src_ip,
+        dst_ip: rec.dst_ip,
+        src_port: rec.src_port,
+        dst_port: rec.dst_port,
+        protocol: rec.protocol,
+        confidence: rec.confidence,
+        detection_layer: rec.detection_layer,
+        mitre_id: rec.mitre.technique_id,
+        model: rec.model,
+      })
+        .then(() => {
+          this.siemDeliveryStats.syslog_sent += 1;
+        })
+        .catch((err) => {
+          this.siemDeliveryStats.syslog_errors += 1;
+          this.siemDeliveryStats.last_error = err instanceof Error ? err.message : String(err);
+        });
+    }
+  }
+
+  private executeOsFirewall(
+    action: 'add' | 'delete',
+    cleanIp: string,
+    direction: 'in' | 'out' | 'both'
+  ): { applied: boolean; command: string; detail: string } {
+    const isV6 = net.isIPv6(cleanIp);
+    const ruleBaseName = `AEGIS_NIDS_BLOCK_${cleanIp.replace(/[^a-zA-Z0-9]/g, '_')}`;
+
+    if (process.platform === 'win32') {
+      const dirs: Array<'in' | 'out'> = direction === 'both' ? ['in', 'out'] : [direction];
+      const cmds: string[] = [];
+      try {
+        for (const d of dirs) {
+          const ruleName = `${ruleBaseName}_${d.toUpperCase()}`;
+          const args =
+            action === 'add'
+              ? ['advfirewall', 'firewall', 'add', 'rule', `name=${ruleName}`, `dir=${d}`, 'action=block', `remoteip=${cleanIp}`]
+              : ['advfirewall', 'firewall', 'delete', 'rule', `name=${ruleName}`];
+          cmds.push(`netsh ${args.join(' ')}`);
+          execFileSync('netsh', args, { stdio: 'pipe', timeout: 3000 });
+        }
+        return {
+          applied: true,
+          command: cmds.join(' && '),
+          detail: action === 'add' ? 'Windows Defender Firewall rule enforced via netsh' : 'Windows Defender Firewall rule removed',
+        };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        return {
+          applied: false,
+          command: cmds.join(' && '),
+          detail: `OS firewall command requires Administrator privileges (${msg.slice(0, 120)})`,
+        };
+      }
+    }
+
+    // Linux: try iptables / ip6tables via execFileSync (strictly argv array, zero shell interpolation)
+    const bin = isV6 ? 'ip6tables' : 'iptables';
+    const flag = action === 'add' ? '-I' : '-D';
+    const chains: Array<[string, string]> =
+      direction === 'out'
+        ? [['OUTPUT', '-d']]
+        : direction === 'both'
+          ? [
+              ['INPUT', '-s'],
+              ['OUTPUT', '-d'],
+            ]
+          : [['INPUT', '-s']];
+
+    const cmds = chains.map(([chain, matchFlag]) => `${bin} ${flag} ${chain} ${matchFlag} ${cleanIp} -j DROP`);
+    try {
+      for (const [chain, matchFlag] of chains) {
+        execFileSync(bin, [flag, chain, matchFlag, cleanIp, '-j', 'DROP'], {
+          stdio: 'pipe',
+          timeout: 3000,
+        });
+      }
+      return {
+        applied: true,
+        command: cmds.join(' && '),
+        detail: action === 'add' ? `Enforced in kernel via ${bin}` : `Removed from kernel via ${bin}`,
+      };
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException)?.code;
+      const msg = err instanceof Error ? err.message : String(err);
+      const reason =
+        code === 'ENOENT'
+          ? `${bin} binary not installed in container/host — tracked in AEGIS IPS policy table`
+          : `Requires CAP_NET_ADMIN / root privileges (${msg.slice(0, 120)})`;
+      return {
+        applied: false,
+        command: cmds.join(' && '),
+        detail: reason,
+      };
+    }
+  }
+
   private purgeExpiredFirewallRules() {
     const now = Date.now();
-    let changed = false;
     for (const [ip, rule] of this.firewallRules.entries()) {
       if (new Date(rule.expires_at).getTime() <= now) {
         this.firewallRules.delete(ip);
-        this.firewallAudit.unshift({
+        this.storage.deleteFirewallRule(ip);
+        let rollbackDetail = 'TTL auto-expired; rule removed cleanly';
+        if (!rule.dry_run) {
+          const osRes = this.executeOsFirewall('delete', ip, rule.direction);
+          rollbackDetail = `TTL auto-expired; ${osRes.detail}`;
+        }
+        const auditEntry: FirewallAuditEntry = {
           timestamp: new Date().toISOString(),
           action: 'EXPIRED',
           ip,
           direction: rule.direction,
           ttl_seconds: rule.ttl_seconds,
-          reason: 'TTL auto-expired; rule removed cleanly',
-        });
-        changed = true;
+          reason: rollbackDetail,
+        };
+        this.firewallAudit.unshift(auditEntry);
+        this.storage.appendFirewallAudit(auditEntry.timestamp, auditEntry);
       }
-    }
-    if (changed) {
-      this.persistJson('blocked_ips.json', Array.from(this.firewallRules.values()));
-      this.persistJson('firewall_audit.json', this.firewallAudit.slice(0, 100));
     }
   }
 
-  private startBackgroundTelemetry() {
-    this.telemetryTimer = setInterval(() => {
+  private startRealCapture() {
+    if (this.captureRunning) {
+      this.sensor.start();
+      this.captureMode = this.sensor.mode;
+      this.captureDetail = this.sensor.detail;
+    }
+    this.maintenanceTimer = setInterval(() => {
       this.purgeExpiredFirewallRules();
-      if (!this.captureRunning) return;
+      this.captureMode = this.sensor.mode;
+      this.captureDetail = this.sensor.detail;
+    }, 5000);
+    this.maintenanceTimer.unref();
+  }
 
-      const roll = Math.random();
-      const attackType = roll < 0.04 ? 'portscan' : roll < 0.06 ? 'dos' : roll < 0.07 ? 'zeroday' : 'benign';
-      const isBenign = attackType === 'benign';
-      const dstPorts = isBenign ? [443, 80, 53, 8443] : attackType === 'zeroday' ? [8080, 4444] : [22, 80, 445, 3389];
-      const dstPort = dstPorts[Math.floor(Math.random() * dstPorts.length)];
-      const srcIp = isBenign
-        ? `192.168.1.${10 + Math.floor(Math.random() * 190)}`
-        : `10.0.5.${2 + Math.floor(Math.random() * 48)}`;
-      const dstIp = isBenign
-        ? ['142.250.190.46', '1.1.1.1', '172.16.0.10', '104.18.26.120'][Math.floor(Math.random() * 4)]
-        : `172.16.0.${1 + Math.floor(Math.random() * 12)}`;
-      const srcPort = 1024 + Math.floor(Math.random() * 60000);
-      const proto = dstPort === 53 ? 'UDP' : 'TCP';
-      const processName = isBenign
-        ? dstPort === 53
-          ? 'DNS Resolver'
-          : 'Google Chrome'
-        : attackType === 'zeroday'
-          ? 'unknown-beacon'
-          : 'IDS Sensor (eth0)';
+  public setCaptureRunning(run: boolean) {
+    this.captureRunning = run;
+    if (run) {
+      this.sensor.start();
+    } else {
+      this.sensor.stop();
+    }
+    this.captureMode = this.sensor.mode;
+    this.captureDetail = this.sensor.detail;
+  }
 
-      const feats = synthesizeAttackFeatures(attackType);
-      const evalRes = this.evaluateHybridFlow(
-        feats,
-        { src_ip: srcIp, dst_ip: dstIp, src_port: srcPort, dst_port: dstPort, protocol: proto, process: processName },
-        isBenign ? '' : attackType
-      );
-
-      this.totalPackets += 1;
-      let alertRec: AlertRecord | null = null;
-      if (evalRes.prediction === 1) {
-        this.attackCount += 1;
-        if (evalRes.detection_layer === 'LAYER1_RULE') this.layer1RuleHits += 1;
-        if (evalRes.detection_layer === 'LAYER3_ZERODAY_ANOMALY') this.zeroDayCount += 1;
-        if (!this.whitelist.has(srcIp)) {
-          alertRec = this.recordAlertFromEval(
-            evalRes,
-            { src_ip: srcIp, dst_ip: dstIp, src_port: srcPort, dst_port: dstPort, protocol: proto, process: processName },
-            feats
-          );
-        }
-      }
-
-      this.recentFlows.unshift({
-        timestamp: Date.now() / 1000,
-        flow_key: evalRes.flow_key,
-        src_ip: srcIp,
-        dst_ip: dstIp,
-        src_port: srcPort,
-        dst_port: dstPort,
-        protocol: proto,
-        duration_ms: Number((feats['Flow Duration'] || 45).toFixed(2)),
-        prediction: evalRes.prediction,
-        label: evalRes.label,
-        attack_type: evalRes.attack_type,
-        confidence: evalRes.probability,
-        anomaly_score: evalRes.anomaly.anomaly_score,
-        detection_layer: evalRes.detection_layer,
-        latency_ms: evalRes.processing_time_ms,
-        model: this.getActiveModelLabel(),
-        process: processName,
-        alert_triggered: alertRec !== null,
-        case_id: alertRec?.case_id,
-        top_heuristics: evalRes.top_heuristics,
-        shap_contributions: evalRes.shap.contributions,
-        cbr_matches: evalRes.cbr_matches,
-        mitre: evalRes.prediction === 1 ? evalRes.mitre : undefined,
-      });
-      if (this.recentFlows.length > 150) this.recentFlows.pop();
-    }, 2200);
-    this.telemetryTimer.unref();
+  public shutdown() {
+    this.sensor.stop();
+    if (this.maintenanceTimer) {
+      clearInterval(this.maintenanceTimer);
+      this.maintenanceTimer = null;
+    }
+    this.storage.close();
   }
 
   public getStats() {
@@ -1569,22 +1725,37 @@ export class AegisEngine {
     const safeTtl = Math.max(60, Math.min(86400 * 7, Number(ttlSeconds || 3600)));
 
     if (this.whitelist.has(cleanIp) || NEVER_BLOCK_IPS.has(cleanIp)) {
-      this.firewallAudit.unshift({
+      const rejectEntry: FirewallAuditEntry = {
         timestamp: new Date().toISOString(),
         action: 'REJECTED',
         ip: cleanIp,
         reason: 'Protected by Never-Block / Trusted Host Whitelist (loopback, DNS, gateway, or whitelisted)',
-      });
+      };
+      this.firewallAudit.unshift(rejectEntry);
+      this.storage.appendFirewallAudit(rejectEntry.timestamp, rejectEntry);
       throw new Error(`IP ${cleanIp} is protected by the Never-Block / Trusted Host Whitelist.`);
     }
 
     const dryRun = dryRunOverride !== undefined ? dryRunOverride : this.settings.dry_run_mode;
-    const cmd =
-      safeDir === 'out'
-        ? `iptables -A OUTPUT -d ${cleanIp} -j DROP`
-        : safeDir === 'both'
-          ? `iptables -A INPUT -s ${cleanIp} -j DROP && iptables -A OUTPUT -d ${cleanIp} -j DROP`
-          : `iptables -A INPUT -s ${cleanIp} -j DROP`;
+    let cmd = '';
+    let statusDetail = '';
+    let osApplied = false;
+
+    if (dryRun) {
+      const bin = process.platform === 'win32' ? 'netsh advfirewall' : net.isIPv6(cleanIp) ? 'ip6tables' : 'iptables';
+      cmd =
+        process.platform === 'win32'
+          ? `netsh advfirewall firewall add rule name=AEGIS_NIDS_BLOCK_${cleanIp} dir=${safeDir} action=block remoteip=${cleanIp}`
+          : `${bin} -I ${safeDir === 'out' ? 'OUTPUT -d' : 'INPUT -s'} ${cleanIp} -j DROP`;
+      statusDetail = `Dry-Run Simulated (${safeDir.toUpperCase()}, TTL ${safeTtl}s)`;
+    } else {
+      const osRes = this.executeOsFirewall('add', cleanIp, safeDir);
+      cmd = osRes.command;
+      osApplied = osRes.applied;
+      statusDetail = osRes.applied
+        ? `Active OS Firewall Rule (${safeDir.toUpperCase()}, TTL ${safeTtl}s) — ${osRes.detail}`
+        : `Policy Enforced (${safeDir.toUpperCase()}, TTL ${safeTtl}s) — ${osRes.detail}`;
+    }
 
     const now = Date.now();
     const rule: FirewallRule = {
@@ -1595,46 +1766,54 @@ export class AegisEngine {
       created_at: new Date(now).toISOString(),
       expires_at: new Date(now + safeTtl * 1000).toISOString(),
       dry_run: dryRun,
-      status_detail: dryRun
-        ? `Dry-Run Simulated (${safeDir.toUpperCase()}, TTL ${safeTtl}s)`
-        : `Active IPS Drop Rule (${safeDir.toUpperCase()}, TTL ${safeTtl}s)`,
+      status_detail: statusDetail,
       command: cmd,
-      active: !dryRun,
+      active: !dryRun && osApplied,
     };
 
     this.firewallRules.set(cleanIp, rule);
-    this.firewallAudit.unshift({
+    this.storage.upsertFirewallRule(cleanIp, rule, rule.expires_at);
+
+    const auditEntry: FirewallAuditEntry = {
       timestamp: rule.created_at,
       action: dryRun ? 'DRY_RUN_BLOCK' : 'BLOCK',
       ip: cleanIp,
       direction: safeDir,
       ttl_seconds: safeTtl,
-      reason,
+      reason: `${reason} [${statusDetail}]`,
       command: cmd,
-    });
+    };
+    this.firewallAudit.unshift(auditEntry);
     if (this.firewallAudit.length > 200) this.firewallAudit.pop();
-
-    this.persistJson('blocked_ips.json', Array.from(this.firewallRules.values()));
-    this.persistJson('firewall_audit.json', this.firewallAudit.slice(0, 100));
+    this.storage.appendFirewallAudit(auditEntry.timestamp, auditEntry);
     return rule;
   }
 
   public unblockIp(ip: string) {
     const cleanIp = validateIpAddress(ip);
+    const existing = this.firewallRules.get(cleanIp);
     const existed = this.firewallRules.delete(cleanIp);
-    this.firewallAudit.unshift({
+    this.storage.deleteFirewallRule(cleanIp);
+
+    let osDetail = existed ? 'IPS Policy Rule Removed (Rolled Back)' : 'No active rule found';
+    if (existing && !existing.dry_run) {
+      const osRes = this.executeOsFirewall('delete', cleanIp, existing.direction);
+      osDetail = osRes.applied ? `OS Firewall Rule Removed (${osRes.detail})` : `Policy Removed (${osRes.detail})`;
+    }
+
+    const auditEntry: FirewallAuditEntry = {
       timestamp: new Date().toISOString(),
       action: 'UNBLOCK',
       ip: cleanIp,
-      reason: existed ? 'Analyst manual rollback / unblock' : 'No active rule present',
-    });
-    this.persistJson('blocked_ips.json', Array.from(this.firewallRules.values()));
-    this.persistJson('firewall_audit.json', this.firewallAudit.slice(0, 100));
+      reason: existed ? `Analyst manual rollback / unblock — ${osDetail}` : 'No active rule present',
+    };
+    this.firewallAudit.unshift(auditEntry);
+    this.storage.appendFirewallAudit(auditEntry.timestamp, auditEntry);
     return {
       ip: cleanIp,
       status: 'unblocked',
       removed: existed,
-      status_detail: existed ? 'IPS Drop Rule Removed (Rolled Back)' : 'No active rule found',
+      status_detail: osDetail,
     };
   }
 
@@ -1654,26 +1833,30 @@ export class AegisEngine {
     };
     this.feedbackLog.unshift(entry);
     if (this.feedbackLog.length > 200) this.feedbackLog.pop();
+    this.storage.insertFeedback(entry.id, Date.now(), entry);
 
     if (input.case_id && input.case_id !== 'manual') {
-      this.caseBase.updateVerdict(input.case_id, input.analyst_verdict, input.notes || '');
+      const updated = this.caseBase.updateVerdict(input.case_id, input.analyst_verdict, input.notes || '');
+      if (updated) this.storage.upsertCbrCase(updated);
     }
 
     for (const a of this.recentAlerts) {
       if ((input.case_id && a.case_id === input.case_id) || (input.src_ip && a.src_ip === input.src_ip)) {
         a.analyst_verdict = input.analyst_verdict;
+        this.storage.upsertAlert(a.id, Date.now(), a.case_id, a.src_ip, a);
       }
     }
-    for (const inc of this.incidents.values()) {
+    for (const [k, inc] of this.incidents.entries()) {
       if ((input.case_id && inc.case_id === input.case_id) || (input.src_ip && inc.src_ip === input.src_ip)) {
         inc.analyst_verdict = input.analyst_verdict;
+        this.storage.upsertIncident(k, Date.now(), inc);
       }
     }
 
     this.appendCsv(
       'feedback.csv',
-      'timestamp,case_id,src_ip,dst_port,predicted_label,analyst_verdict,notes',
-      `${entry.timestamp},${entry.case_id},${entry.src_ip},${entry.dst_port},${entry.predicted_label},${entry.analyst_verdict},"${entry.notes.replace(/"/g, "'")}"`
+      ['timestamp', 'case_id', 'src_ip', 'dst_port', 'predicted_label', 'analyst_verdict', 'notes'],
+      [entry.timestamp, entry.case_id, entry.src_ip, entry.dst_port, entry.predicted_label, entry.analyst_verdict, entry.notes]
     );
 
     return entry;
@@ -1737,11 +1920,11 @@ export class AegisEngine {
   }
 
   public persistSettings() {
-    this.persistJson('settings.json', this.settings);
+    this.storage.saveSetting('siem_settings', this.settings);
   }
 
   public persistWhitelist() {
-    this.persistJson('whitelist.json', Array.from(this.whitelist));
+    this.storage.replaceWhitelist(Array.from(this.whitelist));
   }
 
   public getNetworkInterfacesInfo() {
@@ -1793,169 +1976,10 @@ export class AegisEngine {
     all_interfaces: Array<Record<string, unknown>>;
   } {
     const netInfo = this.getNetworkInterfacesInfo();
-    const hostIp = String(netInfo.active_wifi?.ipv4 || '127.0.0.1');
-    const ports: SystemSocket[] = [];
-    const seen = new Set<string>();
-
-    try {
-      if (fs.existsSync('/proc/net/tcp')) {
-        const lines = fs.readFileSync('/proc/net/tcp', 'utf-8').split('\n').slice(1);
-        for (const rawLine of lines) {
-          const parts = rawLine.trim().split(/\s+/);
-          if (parts.length < 4) continue;
-          const [lIpHex, lPortHex] = parts[1].split(':');
-          const [rIpHex, rPortHex] = parts[2].split(':');
-          const stateHex = parts[3].toUpperCase();
-          const status = PROC_TCP_STATES[stateHex] || 'UNKNOWN';
-          const isWorking = status === 'ESTABLISHED' || status === 'LISTEN';
-          if (workingOnly && !isWorking) continue;
-
-          const lIp = parseHexIp(lIpHex);
-          const lPort = parseInt(lPortHex, 16);
-          const rIp = parseHexIp(rIpHex);
-          const rPort = parseInt(rPortHex, 16);
-          const hasRemote = rIp !== '0.0.0.0' && rPort !== 0;
-          const lAddr = `${lIp}:${lPort}`;
-          const rAddr = hasRemote ? `${rIp}:${rPort}` : '-';
-          const socketId = `TCP_${lAddr}->${rAddr}_${process.pid}`;
-          if (seen.has(socketId)) continue;
-          seen.add(socketId);
-
-          const isSelf = lPort === Number(process.env.PORT || 3000);
-          const scope =
-            lIp === '127.0.0.1'
-              ? 'Localhost Loopback'
-              : hasRemote && !rIp.startsWith('10.') && !rIp.startsWith('192.168.') && !rIp.startsWith('127.')
-                ? 'External WAN (Wi-Fi / Ethernet)'
-                : 'LAN / Container Network';
-
-          ports.push({
-            socket_id: socketId,
-            protocol: 'TCP',
-            local_ip: lIp,
-            local_port: lPort,
-            local_address: lAddr,
-            remote_ip: hasRemote ? rIp : '-',
-            remote_port: hasRemote ? rPort : 0,
-            remote_address: rAddr,
-            status,
-            pid: isSelf ? process.pid : 1,
-            process: isSelf ? 'node (AEGIS-NIDS)' : 'system-daemon',
-            app_name: isSelf ? 'AEGIS-NIDS Server' : 'Host Network Service',
-            window: isSelf ? 'AEGIS-NIDS Enterprise Dashboard' : 'Linux Runtime Socket',
-            is_working: isWorking,
-            network_scope: scope,
-          });
-        }
-      }
-    } catch {
-      // Non-fatal fallback
-    }
-
-    const syntheticBaseline: SystemSocket[] = [
-      {
-        socket_id: `TCP_${hostIp}:3000->-_${process.pid}`,
-        protocol: 'TCP',
-        local_ip: hostIp,
-        local_port: 3000,
-        local_address: `${hostIp}:3000`,
-        remote_ip: '-',
-        remote_port: 0,
-        remote_address: '-',
-        status: 'LISTEN',
-        pid: process.pid,
-        process: 'node',
-        app_name: 'AEGIS-NIDS Engine',
-        window: 'AEGIS-NIDS SOC Telemetry Server',
-        is_working: true,
-        network_scope: 'Localhost / Ingress Interface',
-      },
-      {
-        socket_id: `TCP_${hostIp}:54120->142.250.190.46:443_2048`,
-        protocol: 'TCP',
-        local_ip: hostIp,
-        local_port: 54120,
-        local_address: `${hostIp}:54120`,
-        remote_ip: '142.250.190.46',
-        remote_port: 443,
-        remote_address: '142.250.190.46:443',
-        status: 'ESTABLISHED',
-        pid: 2048,
-        process: 'chrome',
-        app_name: 'Google Chrome',
-        window: 'AEGIS-NIDS | Enterprise Threat Intelligence',
-        is_working: true,
-        network_scope: 'External WAN (Wi-Fi)',
-      },
-      {
-        socket_id: `UDP_${hostIp}:53402->1.1.1.1:53_1024`,
-        protocol: 'UDP',
-        local_ip: hostIp,
-        local_port: 53402,
-        local_address: `${hostIp}:53402`,
-        remote_ip: '1.1.1.1',
-        remote_port: 53,
-        remote_address: '1.1.1.1:53',
-        status: 'ESTABLISHED',
-        pid: 1024,
-        process: 'systemd-resolved',
-        app_name: 'DNS Resolver',
-        window: 'System DNS Telemetry',
-        is_working: true,
-        network_scope: 'External WAN (Wi-Fi)',
-      },
-    ];
-
-    for (const s of syntheticBaseline) {
-      if (!seen.has(s.socket_id)) {
-        seen.add(s.socket_id);
-        ports.push(s);
-      }
-    }
-
-    const memMb = Number((process.memoryUsage().rss / (1024 * 1024)).toFixed(1));
-    const appSocketCount = (appName: string) =>
-      ports.filter((p) => p.app_name === appName).length;
-
-    const windows: SystemWindow[] = [
-      {
-        pid: process.pid,
-        pids: [process.pid],
-        process: 'node',
-        app_name: 'AEGIS-NIDS Engine',
-        window_title: 'AEGIS-NIDS REST API & v2 Hybrid Ensemble Daemon (Port 3000)',
-        memory_mb: memMb,
-        socket_count: Math.max(1, appSocketCount('AEGIS-NIDS Engine') + appSocketCount('AEGIS-NIDS Server')),
-        status: 'Active',
-        is_visible: true,
-      },
-      {
-        pid: 2048,
-        pids: [2048, 2051],
-        process: 'chrome',
-        app_name: 'Google Chrome',
-        window_title: 'AEGIS-NIDS | Enterprise Threat Intelligence & ML Ensemble Defense',
-        memory_mb: 312.4,
-        socket_count: Math.max(1, appSocketCount('Google Chrome')),
-        status: 'Active',
-        is_visible: true,
-      },
-      {
-        pid: 1024,
-        pids: [1024],
-        process: 'systemd-resolved',
-        app_name: 'DNS Resolver',
-        window_title: 'Host Network & Interface Telemetry Service',
-        memory_mb: 28.6,
-        socket_count: Math.max(1, appSocketCount('DNS Resolver')),
-        status: 'Engine',
-        is_visible: false,
-      },
-    ];
-
+    const { sockets, windows } = collectRealSystemSockets(workingOnly);
     return {
       windows,
-      ports,
+      ports: sockets,
       active_wifi: netInfo.active_wifi,
       all_interfaces: netInfo.all_interfaces,
     };

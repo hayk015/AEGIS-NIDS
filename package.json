@@ -7,9 +7,10 @@
   "scripts": {
     "dev": "tsx server.ts",
     "start": "tsx server.ts",
+    "build:css": "tailwindcss -i frontend/src/input.css -o frontend/assets/aegis.css --minify",
     "train": "tsx scripts/train_xai_nids.ts",
     "test": "tsx scripts/verify_e2e.ts",
-    "build": "tsc --noEmit",
+    "build": "npm run build:css && tsc --noEmit",
     "lint": "tsc --noEmit"
   },
   "dependencies": {
@@ -17,8 +18,10 @@
     "tsx": "^4.19.3"
   },
   "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
     "@types/express": "^5.0.0",
     "@types/node": "^22.10.5",
+    "tailwindcss": "^4.3.5",
     "typescript": "^5.7.3"
   }
 }

@@ -1,0 +1,23 @@
+[Unit]
+Description=AEGIS-NIDS v3 Enterprise Hybrid Intrusion Detection & Prevention Engine
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/aegis-nids
+EnvironmentFile=-/opt/aegis-nids/.env
+ExecStart=/usr/bin/npm start
+Restart=on-failure
+RestartSec=5s
+
+# Principle of least privilege: grant only packet-capture & firewall capabilities when needed
+AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/aegis-nids/logs /opt/aegis-nids/models /opt/aegis-nids/results
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

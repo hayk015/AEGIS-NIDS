@@ -10,6 +10,7 @@ import {
   buildHarmonizedDataset,
   createRng,
   enforceFlowInvariants,
+  loadRealDatasetCsv,
 } from './datasets.js';
 import {
   type ClassificationMetrics,
@@ -424,13 +425,17 @@ export function evaluateFlowExplanationReliability(
  */
 export function runFullTrainingAndExperiments(
   primaryDataset: DatasetId = 'bigflow_nids_2026',
-  sampleCount = 2600
+  sampleCount = 2600,
+  csvPath?: string
 ): {
   bundle: TrainedModelBundle;
   experiments: ExperimentReportE1toE6;
 } {
   const dsMeta = DATASET_CATALOG[primaryDataset];
-  const { samples, hygiene } = buildHarmonizedDataset(primaryDataset, sampleCount, 202604);
+  const datasetResult = csvPath
+    ? loadRealDatasetCsv(csvPath, primaryDataset, Math.max(sampleCount, 5000))
+    : buildHarmonizedDataset(primaryDataset, sampleCount, 202604);
+  const { samples, hygiene } = datasetResult;
 
   // Strict chronological isolation (no random shuffle leakage!)
   const nTrain = Math.floor(samples.length * 0.65);
@@ -439,7 +444,10 @@ export function runFullTrainingAndExperiments(
   const valSamples = samples.slice(nTrain, nVal);
   const testSamples = samples.slice(nVal);
 
-  const bundle = trainAllModels(primaryDataset, dsMeta.name, trainSamples, valSamples, 202604);
+  const dsDisplayName = csvPath
+    ? `${dsMeta.name} [CSV: ${path.basename(csvPath)}]`
+    : dsMeta.name;
+  const bundle = trainAllModels(primaryDataset, dsDisplayName, trainSamples, valSamples, 202604);
 
   // --- E1: Baseline Detection Performance across all 5 models ---
   const modelIds: TrainedModelId[] = ['decision_tree', 'random_forest', 'xgboost', 'extra_trees', 'ensemble'];

@@ -683,8 +683,67 @@ export function buildHarmonizedDataset(
 }
 
 /**
+ * RFC 4180 compliant single-line CSV parser supporting quoted commas and escaped "" quotes.
+ */
+export function parseCsvLine(line: string): string[] {
+  const fields: string[] = [];
+  let current = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (i + 1 < line.length && line[i + 1] === '"') {
+          current += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        current += ch;
+      }
+    } else {
+      if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ',') {
+        fields.push(current.trim());
+        current = '';
+      } else {
+        current += ch;
+      }
+    }
+  }
+  fields.push(current.trim());
+  return fields;
+}
+
+/**
+ * Neutralizes CSV formula injection (=, +, -, @, \t, \r) and applies RFC 4180 quoting.
+ */
+export function sanitizeCsvCell(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? String(value) : '';
+  }
+  let text = String(value).replace(/\r?\n/g, ' ');
+  const isPureNumeric = /^-?\d+(?:\.\d+)?$/.test(text.trim());
+  if (!isPureNumeric && /^[\t\r]*[=+\-@]/.test(text)) {
+    text = `'${text}`;
+  }
+  if (/[",\r\n]/.test(text)) {
+    return `"${text.replace(/"/g, '""')}"`;
+  }
+  return text;
+}
+
+export function formatCsvRow(values: unknown[]): string {
+  return values.map((v) => sanitizeCsvCell(v)).join(',');
+}
+
+/**
  * Parse a user-uploaded CSV (NetFlow v3, BigFlow-NIDS, or CICFlowMeter format)
- * into harmonized canonical vectors with optional ground-truth labels.
+ * into harmonized canonical vectors with optional ground-truth labels using RFC 4180 quoting.
  */
 export function parseFlowCsv(csvText: string, maxRows = 250): {
   rows: Array<{
@@ -702,14 +761,14 @@ export function parseFlowCsv(csvText: string, maxRows = 250): {
   dropped_invalid: number;
 } {
   const lines = csvText
+    .replace(/^\uFEFF/, '')
     .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0);
+    .filter((l) => l.trim().length > 0);
   if (lines.length < 2) {
     return { rows: [], headers: [], dropped_invalid: 0 };
   }
 
-  const headers = lines[0].split(',').map((h) => h.trim().replace(/^"|"$/g, ''));
+  const headers = parseCsvLine(lines[0]);
   const rows: Array<{
     row_index: number;
     vector: number[];
@@ -723,8 +782,9 @@ export function parseFlowCsv(csvText: string, maxRows = 250): {
   }> = [];
   let droppedInvalid = 0;
 
-  for (let i = 1; i < Math.min(lines.length, maxRows + 1); i++) {
-    const parts = lines[i].split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
+  const limit = Math.min(lines.length, maxRows + 1);
+  for (let i = 1; i < limit; i++) {
+    const parts = parseCsvLine(lines[i]);
     if (parts.length < 3) {
       droppedInvalid++;
       continue;
@@ -767,19 +827,88 @@ export function parseFlowCsv(csvText: string, maxRows = 250): {
 }
 
 /**
+ * Loads a real NetFlow v3 / BigFlow-NIDS / CICIDS CSV dataset from disk, applies
+ * schema harmonization, deduplication, and Inf/NaN filtering for genuine ML training.
+ */
+export function loadRealDatasetCsv(
+  csvPath: string,
+  datasetId: DatasetId = 'bigflow_nids_2026',
+  maxRows = 25000
+): { samples: LabeledFlowSample[]; hygiene: HygieneStats; source_file: string } {
+  const resolved = path.resolve(csvPath);
+  if (!fs.existsSync(resolved)) {
+    throw new Error(`Dataset CSV file not found: ${resolved}`);
+  }
+  const rawText = fs.readFileSync(resolved, 'utf-8');
+  const parsed = parseFlowCsv(rawText, maxRows);
+
+  const seen = new Set<string>();
+  const clean: LabeledFlowSample[] = [];
+  let duplicatesRemoved = 0;
+  let invalidDropped = parsed.dropped_invalid;
+
+  parsed.rows.forEach((row, idx) => {
+    if (row.vector.some((v) => !Number.isFinite(v) || Number.isNaN(v))) {
+      invalidDropped += 1;
+      return;
+    }
+    const rawLabel = String(row.ground_truth_label ?? 'Benign').trim();
+    const lower = rawLabel.toLowerCase();
+    const isBenign = lower === '' || lower === '0' || lower === 'benign' || lower === 'normal';
+    const label: 0 | 1 = isBenign ? 0 : 1;
+    const attackClass = isBenign ? 'Benign' : (rawLabel === '1' ? 'Attack' : rawLabel);
+
+    const sig = `${label}:${row.vector.map((v) => Math.round(v * 10)).join(',')}`;
+    if (seen.has(sig)) {
+      duplicatesRemoved += 1;
+      return;
+    }
+    seen.add(sig);
+    clean.push({
+      vector: row.vector,
+      label,
+      attackClass,
+      timestampOrder: idx,
+      dataset: datasetId,
+    });
+  });
+
+  if (clean.length < 20) {
+    throw new Error(`Real CSV '${path.basename(resolved)}' yielded only ${clean.length} valid rows (minimum 20 required for training).`);
+  }
+  const benignCount = clean.filter((s) => s.label === 0).length;
+  const attackCount = clean.length - benignCount;
+
+  return {
+    samples: clean,
+    source_file: resolved,
+    hygiene: {
+      raw_rows: parsed.rows.length + parsed.dropped_invalid,
+      duplicates_removed: duplicatesRemoved,
+      invalid_inf_nan_dropped: invalidDropped,
+      leakage_columns_dropped: ['IPV4_SRC_ADDR', 'IPV4_DST_ADDR', 'L4_SRC_PORT', 'L4_DST_PORT', 'FLOW_START_MILLISECONDS', 'FLOW_END_MILLISECONDS'],
+      clean_rows: clean.length,
+      benign_count: benignCount,
+      attack_count: attackCount,
+      split_strategy: `Real CSV Ingestion (${path.basename(resolved)}) — Chronological 65% Train / 15% Val / 20% Test`,
+    },
+  };
+}
+
+/**
  * Generates sample NetFlow v3 CSV text for immediate download or one-click testing in the dashboard.
  */
 export function generateSampleDatasetCsv(datasetId: DatasetId, count = 40): string {
   const { samples } = buildHarmonizedDataset(datasetId, Math.max(count + 20, 80), 99123);
   const chosen = samples.slice(0, count);
-  const header = [
+  const header = formatCsvRow([
     'IPV4_SRC_ADDR',
     'IPV4_DST_ADDR',
     'L4_DST_PORT',
     ...CANONICAL_FEATURES.map((f) => FEATURE_DISPLAY_LABELS[f]),
     'Attack',
     'Label',
-  ].join(',');
+  ]);
 
   const lines = [header];
   const ports = [80, 443, 22, 8080, 53, 3389, 1883];
@@ -787,7 +916,7 @@ export function generateSampleDatasetCsv(datasetId: DatasetId, count = 40): stri
     const srcIp = s.label === 1 ? `185.220.${10 + (idx % 90)}.${(idx * 13) % 240 + 2}` : `192.168.1.${(idx % 200) + 10}`;
     const dstIp = '10.0.12.100';
     const dport = s.attackClass === 'BruteForce' ? 22 : s.attackClass === 'WebAttack' ? 443 : ports[idx % ports.length];
-    lines.push([srcIp, dstIp, dport, ...s.vector, s.attackClass, s.label].join(','));
+    lines.push(formatCsvRow([srcIp, dstIp, dport, ...s.vector, s.attackClass, s.label]));
   });
   return lines.join('\n');
 }

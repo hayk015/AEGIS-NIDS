@@ -569,12 +569,39 @@ export function buildModelManifest(baseDir: string): {
           warning: ext === '.pkl' ? 'Legacy pickle artifact — SHA-256 pinned; migrate to ONNX/UBJ for untrusted loads' : undefined,
         });
       }
-      const manifestPayload = {
-        generated_at: new Date().toISOString(),
-        algorithm: 'SHA-256',
+      const manifestPath = path.join(modelsDir, 'manifest.json');
+      let existingGeneratedAt: string | null = null;
+      let unchanged = false;
+      if (fs.existsSync(manifestPath)) {
+        try {
+          const prev = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
+          if (JSON.stringify(prev.artifacts) === JSON.stringify(artifacts)) {
+            unchanged = true;
+            existingGeneratedAt = typeof prev.generated_at === 'string' ? prev.generated_at : null;
+          }
+        } catch {
+          unchanged = false;
+        }
+      }
+
+      if (!unchanged) {
+        const now = new Date().toISOString();
+        const manifestPayload = {
+          generated_at: now,
+          algorithm: 'SHA-256',
+          artifacts,
+        };
+        fs.writeFileSync(manifestPath, JSON.stringify(manifestPayload, null, 2));
+        existingGeneratedAt = now;
+      }
+
+      return {
+        generated_at: existingGeneratedAt || new Date().toISOString(),
+        models_dir: 'models/',
+        verified_count: artifacts.filter((a) => a.verified).length,
+        total_count: artifacts.length,
         artifacts,
       };
-      fs.writeFileSync(path.join(modelsDir, 'manifest.json'), JSON.stringify(manifestPayload, null, 2));
     }
   } catch {
     // Non-fatal
@@ -589,24 +616,167 @@ export function buildModelManifest(baseDir: string): {
   };
 }
 
+function parseIpv4Octets(ip: string): [number, number, number, number] | null {
+  const parts = ip.split('.');
+  if (parts.length !== 4) return null;
+  const nums = parts.map((p) => (/^\d+$/.test(p) ? Number(p) : -1));
+  if (nums.some((n) => n < 0 || n > 255)) return null;
+  return [nums[0], nums[1], nums[2], nums[3]];
+}
+
+function classifyIpv4(ip: string): 'public' | 'loopback' | 'link_local' | 'private' | 'reserved' {
+  const o = parseIpv4Octets(ip);
+  if (!o) return 'reserved';
+  const [a, b] = o;
+  if (a === 127) return 'loopback'; // 127.0.0.0/8
+  if (a === 169 && b === 254) return 'link_local'; // 169.254.0.0/16 (incl. 169.254.169.254 metadata)
+  if (a === 10) return 'private'; // 10.0.0.0/8 RFC1918
+  if (a === 172 && b >= 16 && b <= 31) return 'private'; // 172.16.0.0/12 RFC1918
+  if (a === 192 && b === 168) return 'private'; // 192.168.0.0/16 RFC1918
+  if (a === 100 && b >= 64 && b <= 127) return 'private'; // 100.64.0.0/10 CGNAT
+  if (a === 0) return 'reserved'; // 0.0.0.0/8
+  if (a === 192 && b === 0 && (o[2] === 0 || o[2] === 2)) return 'reserved'; // 192.0.0.0/24, 192.0.2.0/24
+  if (a === 198 && (b === 18 || b === 19)) return 'reserved'; // 198.18.0.0/15
+  if (a === 198 && b === 51 && o[2] === 100) return 'reserved'; // TEST-NET-2
+  if (a === 203 && b === 0 && o[2] === 113) return 'reserved'; // TEST-NET-3
+  if (a >= 224) return 'reserved'; // multicast (224/4) & reserved/broadcast (240/4)
+  return 'public';
+}
+
+function extractMappedIpv4FromIpv6(ip: string): string | null {
+  const lower = ip.toLowerCase();
+  // Dotted IPv4-mapped / IPv4-compatible forms: ::ffff:127.0.0.1, ::ffff:10.0.0.1, 0:0:0:0:0:ffff:192.168.1.1
+  const dottedMatch = lower.match(/(?:^|:)ffff:(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/);
+  if (dottedMatch) return dottedMatch[1];
+  const compatMatch = lower.match(/^::(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/);
+  if (compatMatch) return compatMatch[1];
+  // Hex-encoded IPv4-mapped form: ::ffff:7f00:0001 or ::ffff:a00:1 or 0:0:0:0:0:ffff:c0a8:0101
+  const hexMatch = lower.match(/(?:^|:)ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  if (hexMatch) {
+    const hi = parseInt(hexMatch[1], 16);
+    const lo = parseInt(hexMatch[2], 16);
+    if (!Number.isNaN(hi) && !Number.isNaN(lo)) {
+      return `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+    }
+  }
+  return null;
+}
+
+function expandIpv6FirstGroup(ip: string): number {
+  const clean = ip.toLowerCase().split('%')[0];
+  if (clean.startsWith('::')) return 0;
+  const first = clean.split(':')[0];
+  return parseInt(first || '0', 16);
+}
+
+function classifyIpv6(ip: string): 'public' | 'loopback' | 'link_local' | 'private' | 'reserved' {
+  const clean = ip.toLowerCase().split('%')[0];
+  // Check IPv4-mapped / compatible IPv6 first
+  const mappedV4 = extractMappedIpv4FromIpv6(clean);
+  if (mappedV4) {
+    return classifyIpv4(mappedV4);
+  }
+  // Unspecified (:: or 0:0:0:0:0:0:0:0)
+  if (clean === '::' || /^0(?::0){7}$/.test(clean)) return 'reserved';
+  // Loopback (::1 or 0:0:0:0:0:0:0:1)
+  if (clean === '::1' || /^0(?::0){6}:0*1$/.test(clean)) return 'loopback';
+
+  const firstWord = expandIpv6FirstGroup(clean);
+  if ((firstWord & 0xffc0) === 0xfe80) return 'link_local'; // fe80::/10
+  if ((firstWord & 0xffc0) === 0xfec0) return 'private'; // fec0::/10 deprecated site-local
+  if ((firstWord & 0xfe00) === 0xfc00) return 'private'; // fc00::/7 Unique Local Addresses (fc00..fdff)
+  if ((firstWord & 0xff00) === 0xff00) return 'reserved'; // ff00::/8 Multicast
+  if (firstWord === 0x2001 && clean.startsWith('2001:db8:')) return 'reserved'; // Documentation
+  if (firstWord === 0) return 'reserved'; // Reserved ::/16 space
+  return 'public';
+}
+
 /**
- * SSRF Guard for /api/probe and /api/proxy (read.md Section 7 Security Hardening #3).
+ * Hardened SSRF Guard for /api/probe, /api/proxy, and webhook targets.
+ * Blocks RFC1918 private ranges (10/8, 172.16/12, 192.168/16), full 127.0.0.0/8,
+ * 0.0.0.0/8, 169.254.0.0/16 cloud metadata/link-local, ::, ::1, fc00::/7, fe80::/10,
+ * multicast/reserved blocks, and IPv4-mapped IPv6 (::ffff:...) addresses.
  */
 export function validateSafeProbeTarget(rawIp: string, allowLocal = false): string {
   const cleaned = String(rawIp || '').trim().replace(/^\[|\]$/g, '');
-  if (!cleaned || net.isIP(cleaned) === 0) {
+  const version = net.isIP(cleaned);
+  if (!cleaned || version === 0) {
     throw new Error(`Invalid IP address: '${rawIp}'`);
   }
-  // Always block cloud metadata endpoint (169.254.169.254) and link-local
-  if (cleaned.startsWith('169.254.') || cleaned.toLowerCase().startsWith('fe80:')) {
+
+  const classification = version === 4 ? classifyIpv4(cleaned) : classifyIpv6(cleaned);
+  if (classification === 'link_local') {
     throw new Error(`Blocked SSRF target: link-local / cloud metadata address (${cleaned}) is forbidden.`);
   }
-  if (!allowLocal) {
-    if (cleaned === '127.0.0.1' || cleaned === '::1' || cleaned === '0.0.0.0') {
-      throw new Error(`Loopback probe to ${cleaned} blocked unless allow_local=1 is explicitly authorized.`);
+  if (classification === 'reserved') {
+    throw new Error(`Blocked SSRF target: reserved/unspecified/multicast address (${cleaned}) is forbidden.`);
+  }
+  if (classification === 'private') {
+    throw new Error(`Blocked SSRF target: RFC1918 / private network address (${cleaned}) is forbidden.`);
+  }
+  if (classification === 'loopback') {
+    const isExplicitLoopback = cleaned === '127.0.0.1' || cleaned === '::1';
+    if (!allowLocal || !isExplicitLoopback) {
+      throw new Error(`Blocked SSRF target: loopback address (${cleaned}) is forbidden unless allow_local=1 for 127.0.0.1/::1.`);
     }
   }
   return cleaned;
+}
+
+const BLOCKED_HOSTNAMES = new Set([
+  'localhost',
+  'localhost.localdomain',
+  'metadata.google.internal',
+  'metadata',
+  'instance-data',
+]);
+
+/**
+ * SSRF-hardened URL validator for webhooks and external SIEM HTTP endpoints.
+ * Validates scheme (http/https), forbids embedded credentials & internal hostnames,
+ * resolves DNS records, and verifies every resolved IP passes validateSafeProbeTarget().
+ */
+export async function validateSafeWebhookUrl(rawUrl: string): Promise<{ url: URL; resolvedIp: string }> {
+  let parsed: URL;
+  try {
+    parsed = new URL(String(rawUrl || '').trim());
+  } catch {
+    throw new Error('Invalid webhook URL format.');
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error(`Unsupported webhook protocol '${parsed.protocol}'. Only http: and https: are allowed.`);
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error('Webhook URL must not contain embedded credentials.');
+  }
+
+  const hostname = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  if (!hostname || BLOCKED_HOSTNAMES.has(hostname) || hostname.endsWith('.local') || hostname.endsWith('.internal')) {
+    throw new Error(`Blocked SSRF webhook hostname: '${hostname}' is forbidden.`);
+  }
+
+  if (net.isIP(hostname) !== 0) {
+    const safeIp = validateSafeProbeTarget(hostname, false);
+    return { url: parsed, resolvedIp: safeIp };
+  }
+
+  const dns = await import('node:dns/promises');
+  let records: Array<{ address: string; family: number }>;
+  try {
+    records = await dns.lookup(hostname, { all: true });
+  } catch {
+    throw new Error(`Unable to resolve webhook hostname '${hostname}'.`);
+  }
+  if (!records || records.length === 0) {
+    throw new Error(`Webhook hostname '${hostname}' resolved to no IP addresses.`);
+  }
+
+  for (const rec of records) {
+    validateSafeProbeTarget(rec.address, false);
+  }
+
+  return { url: parsed, resolvedIp: records[0].address };
 }
 
 /**

@@ -1,12 +1,19 @@
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import {
   enforceFlowInvariants,
+  formatCsvRow,
   harmonizeRecordToCanonical,
+  loadRealDatasetCsv,
+  parseCsvLine,
+  sanitizeCsvCell,
 } from '../server/datasets.js';
 import { computeRealLime, computeRealTreeShap } from '../server/ml_trainer.js';
+import { formatRfc5424Syslog, parseSyslogTarget } from '../server/siem_dispatch.js';
 import {
   canonicalFlowKey,
   validateSafeProbeTarget,
+  validateSafeWebhookUrl,
 } from '../server/v2_modules.js';
 import { loadOrTrainBundle } from '../server/xai_reliability.js';
 
@@ -25,16 +32,16 @@ async function test(name: string, fn: () => Promise<void> | void) {
   }
 }
 
-async function fetchJson(path: string, opts: RequestInit = {}, expectedStatus = 200) {
-  const res = await fetch(BASE + path, opts);
+async function fetchJson(pathStr: string, opts: RequestInit = {}, expectedStatus = 200) {
+  const res = await fetch(BASE + pathStr, opts);
   const ct = res.headers.get('content-type') || '';
   const body = ct.includes('application/json') ? await res.json() : await res.text();
-  assert.equal(res.status, expectedStatus, `${path} expected HTTP ${expectedStatus}, got ${res.status}`);
+  assert.equal(res.status, expectedStatus, `${pathStr} expected HTTP ${expectedStatus}, got ${res.status}`);
   return body;
 }
 
 (async () => {
-  console.log('=== 1. Unit & ML Pipeline Invariant Tests ===');
+  console.log('=== 1. Unit, CSV, SSRF, SIEM & ML Pipeline Invariant Tests ===');
 
   await test('canonicalFlowKey preserves (ip, port) pairing symmetrically', () => {
     const k1 = canonicalFlowKey('10.0.0.5', 54321, '192.168.1.10', 443, 'TCP');
@@ -76,11 +83,85 @@ async function fetchJson(path: string, opts: RequestInit = {}, expectedStatus = 
     assert.equal(cic.vector.length, 14);
   });
 
-  await test('validateSafeProbeTarget blocks cloud metadata SSRF & unauthorized loopback', () => {
-    assert.throws(() => validateSafeProbeTarget('169.254.169.254', true));
-    assert.throws(() => validateSafeProbeTarget('fe80::1', true));
-    assert.throws(() => validateSafeProbeTarget('127.0.0.1', false));
-    assert.equal(validateSafeProbeTarget('127.0.0.1', true), '127.0.0.1');
+  await test('RFC 4180 CSV parser, formula-injection sanitizer & real CSV dataset loader', () => {
+    const parsed = parseCsvLine('10.0.0.1,"Port, Scan ""SYN""",=CMD|calc,-12.5,BENIGN');
+    assert.deepEqual(parsed, ['10.0.0.1', 'Port, Scan "SYN"', '=CMD|calc', '-12.5', 'BENIGN']);
+
+    assert.equal(sanitizeCsvCell('=HYPERLINK("http://evil")'), `"'=HYPERLINK(""http://evil"")"`);
+    assert.equal(sanitizeCsvCell('+1+1'), `'+1+1`);
+    assert.equal(sanitizeCsvCell('@SUM(A1:A2)'), `'@SUM(A1:A2)`);
+    assert.equal(sanitizeCsvCell('-42.5'), '-42.5');
+    assert.equal(formatCsvRow(['=bad', 'a,b', 42]), `'=bad,"a,b",42`);
+
+    const samplePath = path.join(process.cwd(), 'data', 'bigflow_nids_2026_sample.csv');
+    const loaded = loadRealDatasetCsv(samplePath);
+    assert.ok(loaded.samples.length >= 20, 'should parse real dataset rows');
+    assert.equal(loaded.samples[0].vector.length, 14);
+    assert.ok(loaded.hygiene.split_strategy.includes('Real CSV Ingestion'));
+  });
+
+  await test('Hardened SSRF validator blocks RFC1918, loopback, metadata, :: and ::ffff:*', async () => {
+    const blockedIps = [
+      '169.254.169.254',
+      '10.0.0.1',
+      '172.16.0.1',
+      '192.168.1.1',
+      '127.0.0.1',
+      '127.0.0.2',
+      '0.0.0.0',
+      '::',
+      '::1',
+      'fe80::1',
+      'fc00::1',
+      '::ffff:127.0.0.1',
+      '::ffff:10.0.0.1',
+      '::ffff:7f00:1',
+    ];
+    for (const ip of blockedIps) {
+      assert.throws(() => validateSafeProbeTarget(ip), `Expected ${ip} to be blocked`);
+    }
+    assert.equal(validateSafeProbeTarget('93.184.216.34'), '93.184.216.34');
+
+    const blockedUrls = [
+      'http://127.0.0.1:3000/health',
+      'http://localhost:3000/api/settings',
+      'http://169.254.169.254/latest/meta-data/',
+      'http://192.168.1.1/webhook',
+      'http://10.0.0.5/hook',
+      'file:///etc/passwd',
+    ];
+    for (const url of blockedUrls) {
+      let rejected = false;
+      try {
+        await validateSafeWebhookUrl(url);
+      } catch {
+        rejected = true;
+      }
+      assert.ok(rejected, `Expected webhook URL ${url} to be blocked`);
+    }
+  });
+
+  await test('RFC 5424 syslog formatter & target parser handle UDP and TCP targets', () => {
+    assert.deepEqual(parseSyslogTarget('198.51.100.10:514'), { transport: 'udp', host: '198.51.100.10', port: 514 });
+    assert.deepEqual(parseSyslogTarget('tcp://198.51.100.10:6514'), { transport: 'tcp', host: '198.51.100.10', port: 6514 });
+    const msg = formatRfc5424Syslog({
+      id: 'alt-1',
+      case_id: 'AEGIS-2026-0001',
+      severity: 'CRITICAL',
+      category: 'DDoS / SYN Flood',
+      src_ip: '203.0.113.42',
+      dst_ip: '198.51.100.5',
+      src_port: 54321,
+      dst_port: 443,
+      protocol: 'TCP',
+      confidence: 0.97,
+      detection_layer: 'ML_ENSEMBLE',
+      mitre_id: 'T1498',
+      model: 'ensemble',
+    });
+    assert.ok(msg.startsWith('<82>1 '));
+    assert.ok(msg.includes('AEGIS-NIDS'));
+    assert.ok(msg.includes('src="203.0.113.42"'));
   });
 
   await test('Trained NetFlow v3 bundle passes TreeSHAP additivity & LIME fidelity', () => {
@@ -94,19 +175,59 @@ async function fetchJson(path: string, opts: RequestInit = {}, expectedStatus = 
     assert.ok(lime.local_r2 >= 0.25 && lime.attributions.length === 14);
   });
 
-  console.log('\n=== 2. Live HTTP API & Security Controls Tests ===');
+  console.log('\n=== 2. Live HTTP API, Offline Bundle, SQLite, Real Sensor & Security Tests ===');
 
-  await test('GET / serves dashboard HTML without stale CICIDS2017 primary header', async () => {
+  await test('GET / serves offline-ready dashboard with local CSS/icons and zero CDN links', async () => {
     const html = (await fetchJson('/')) as string;
     assert.ok(html.includes('BigFlow-NIDS (2026)'));
     assert.ok(!html.includes('Dataset: CICIDS2017 (45 Feature Vector)'));
+    assert.ok(html.includes('/assets/aegis.css'), 'should link local compiled Tailwind CSS');
+    assert.ok(html.includes('/assets/icons.js'), 'should link local SVG icon bundle');
+    assert.ok(!html.includes('cdn.tailwindcss.com'), 'must not load Tailwind CDN');
+    assert.ok(!html.includes('fonts.googleapis.com'), 'must not load Google Fonts CDN');
+
+    const css = (await fetchJson('/assets/aegis.css')) as string;
+    assert.ok(css.length > 5000, 'local Tailwind bundle should be populated');
+    const iconsJs = (await fetchJson('/assets/icons.js')) as string;
+    assert.ok(iconsJs.includes('material-symbols-outlined'));
   });
 
-  await test('GET /health reports 14 NetFlow v3 features and BigFlow-NIDS 2026 dataset', async () => {
+  await test('GET /health reports SQLite storage, real capture mode & rate-limit headers', async () => {
     const h = await fetchJson('/health');
     assert.equal(h.status, 'healthy');
     assert.equal(h.feature_count, 14);
     assert.ok(String(h.trained_dataset).includes('BigFlow-NIDS'));
+    assert.ok(String(h.storage_backend).includes('sqlite'), `expected sqlite storage, got ${h.storage_backend}`);
+    assert.ok(['OS_SOCKET_FLOW', 'TSHARK_PCAP', 'SURICATA_EVE', 'ZEEK_CONN'].includes(h.capture_mode));
+
+    const flowsRes = await fetch(BASE + '/api/flows/recent');
+    assert.equal(flowsRes.status, 200);
+    assert.ok(flowsRes.headers.get('x-ratelimit-limit'), 'rate limit header should be present');
+  });
+
+  await test('GET /system/overview returns real OS sockets without hardcoded Chrome/systemd mocks', async () => {
+    const sys = await fetchJson('/system/overview');
+    assert.ok(Array.isArray(sys.ports));
+    assert.ok(Array.isArray(sys.windows));
+    const hasFakeChrome = sys.ports.some(
+      (p: any) => p.pid === 2048 && String(p.process).toLowerCase() === 'chrome' && p.remote_ip === '142.250.190.46',
+    );
+    assert.equal(hasFakeChrome, false, 'hardcoded fake Chrome mock entry must be removed');
+  });
+
+  await test('CORS allowlist blocks untrusted origins and allows loopback origin', async () => {
+    const evilPreflight = await fetch(BASE + '/api/flows/recent', {
+      method: 'OPTIONS',
+      headers: { Origin: 'https://evil.example' },
+    });
+    assert.equal(evilPreflight.status, 403);
+    assert.equal(evilPreflight.headers.get('access-control-allow-origin'), null);
+
+    const localReq = await fetch(BASE + '/api/flows/recent', {
+      headers: { Origin: 'http://127.0.0.1:3000' },
+    });
+    assert.equal(localReq.status, 200);
+    assert.equal(localReq.headers.get('access-control-allow-origin'), 'http://127.0.0.1:3000');
   });
 
   await test('GET /api/benchmarks/protocol & /api/xai/experiments return live E1-E6 metrics', async () => {
@@ -146,39 +267,93 @@ async function fetchJson(path: string, opts: RequestInit = {}, expectedStatus = 
     assert.ok(batch.labeled_accuracy >= 0.75);
   });
 
-  await test('Security: unauth mutations return 401, SSRF returns 403, protected IP rejected', async () => {
+  await test('Security: token loopback guard, route auth lockdown, SSRF & firewall enforcement', async () => {
+    // 1. Auth status endpoint works without mutating admin credentials
+    const authStatus = await fetchJson('/api/auth/status');
+    assert.equal(typeof authStatus.configured, 'boolean');
+    assert.equal(typeof authStatus.needs_bootstrap, 'boolean');
+
+    // 2. Spoofed forwarded header on /api/auth/token is rejected (403)
+    await fetchJson('/api/auth/token', {
+      headers: { 'X-Forwarded-For': '203.0.113.5' },
+    }, 403);
+
+    // 3. Unauthenticated sensitive routes & mutations MUST return 401
+    await fetchJson('/api/settings', {}, 401);
+    await fetchJson('/api/probe?ip=93.184.216.34', {}, 401);
+    await fetchJson('/api/proxy?url=https://example.com', {}, 401);
+    await fetchJson('/predict', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ src_ip: '203.0.113.9', features: {} }),
+    }, 401);
+    await fetchJson('/simulate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'SYN Flood' }),
+    }, 401);
     await fetchJson('/api/firewall/block', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ip: '10.0.5.99' }),
+      body: JSON.stringify({ ip: '198.51.100.99' }),
     }, 401);
-
     await fetchJson('/api/xai/retrain', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ dataset_id: 'bigflow_nids_2026' }),
     }, 401);
 
-    await fetchJson('/api/probe?ip=169.254.169.254', {}, 403);
-
+    // 4. Loopback token works via Authorization: Bearer
     const { token } = await fetchJson('/api/auth/token');
+    const authHeaders = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    };
+
+    // 5. Authenticated sensitive routes succeed
+    const settings = await fetchJson('/api/settings', { headers: { Authorization: `Bearer ${token}` } });
+    assert.equal(typeof settings.dry_run_mode, 'boolean');
+
+    const sim = await fetchJson('/simulate', {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ count: 3, attack_type: 'ddos' }),
+    });
+    assert.equal(sim.simulated_count, 3);
+    assert.equal(sim.results.length, 3);
+
+    // 6. Authenticated SSRF attempts on /api/probe & /api/settings/test-webhook return 403
+    for (const ssrfIp of ['169.254.169.254', '10.0.0.1', '192.168.1.1', '127.0.0.2', '::ffff:127.0.0.1']) {
+      await fetchJson(`/api/probe?ip=${encodeURIComponent(ssrfIp)}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      }, 403);
+    }
+
+    for (const badHook of ['http://127.0.0.1:3000/health', 'http://169.254.169.254/latest/meta-data/', 'http://192.168.1.1/hook']) {
+      await fetchJson('/api/settings/test-webhook', {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({ webhook_url: badHook }),
+      }, 403);
+    }
+
+    // 7. Protected IP rejection & authenticated block + clean unblock persisted in SQLite
     const blockProtected = await fetch(BASE + '/api/firewall/block', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-AEGIS-Token': token },
+      headers: authHeaders,
       body: JSON.stringify({ ip: '1.1.1.1', reason: 'should-be-rejected' }),
     });
     assert.ok([400, 403].includes(blockProtected.status), `Protected IP should be rejected, got ${blockProtected.status}`);
 
-    // Authenticated block + audit + clean unblock
     await fetchJson('/api/firewall/block', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-AEGIS-Token': token },
-      body: JSON.stringify({ ip: '10.0.5.99', reason: 'e2e-test', direction: 'both', ttl_seconds: 300 }),
+      headers: authHeaders,
+      body: JSON.stringify({ ip: '198.51.100.99', reason: 'e2e-test', direction: 'both', ttl_seconds: 300 }),
     });
     await fetchJson('/api/firewall/unblock', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-AEGIS-Token': token },
-      body: JSON.stringify({ ip: '10.0.5.99' }),
+      headers: authHeaders,
+      body: JSON.stringify({ ip: '198.51.100.99' }),
     });
   });
 

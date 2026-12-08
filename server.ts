@@ -1,5 +1,8 @@
-import express, { type Request, type Response, type NextFunction } from 'express';
+import crypto from 'node:crypto';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'node:fs';
+import http from 'node:http';
+import https from 'node:https';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -18,7 +21,6 @@ import {
 } from './server/engine.js';
 import {
   EXTRACTED_RULES,
-  HONEST_EVALUATION_REPORT,
   evaluateUnsupervisedAnomaly,
   validateSafeProbeTarget,
 } from './server/v2_modules.js';
@@ -34,6 +36,7 @@ import {
   predictBundle,
   predictCalibratedModel,
 } from './server/ml_trainer.js';
+import { sendSyslogRfc5424, sendWebhookAlert } from './server/siem_dispatch.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -44,34 +47,309 @@ const PORT = Number(process.env.PORT || 3000);
 const HOST = '0.0.0.0';
 
 const app = express();
+app.disable('x-powered-by');
 const engine = new AegisEngine(BASE_DIR);
 
 app.use(express.json({ limit: '6mb' }));
 
-// CORS headers
+// ============================================================
+// Security Headers (iFrame-Preview Compatible)
+// ============================================================
+app.use((_req: Request, res: Response, next: NextFunction) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'"
+  );
+  next();
+});
+
+// ============================================================
+// Explicit CORS Allowlist (No Wildcard '*' Reflection)
+// ============================================================
+const configuredOrigins = new Set(
+  String(process.env.AEGIS_ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean)
+);
+const loopbackOrigins = new Set([
+  `http://localhost:${PORT}`,
+  `http://127.0.0.1:${PORT}`,
+  `https://localhost:${PORT}`,
+  `https://127.0.0.1:${PORT}`,
+]);
+
+function isOriginAllowed(origin: string, req: Request): boolean {
+  if (loopbackOrigins.has(origin) || configuredOrigins.has(origin)) return true;
+  const host = String(req.headers.host || '').trim();
+  if (host && (origin === `http://${host}` || origin === `https://${host}`)) {
+    return true;
+  }
+  return false;
+}
+
 app.use((req: Request, res: Response, next: NextFunction) => {
-  res.setHeader('Access-Control-Allow-Origin', req.headers.origin || '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-AEGIS-Token');
+  const origin = req.headers.origin;
+  res.setHeader('Vary', 'Origin');
+  if (origin) {
+    if (isOriginAllowed(origin, req)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-AEGIS-Token');
+    } else if (req.method === 'OPTIONS') {
+      res.status(403).json({ error: `CORS origin '${origin}' is not in the explicit allowlist.` });
+      return;
+    }
+  }
   if (req.method === 'OPTIONS') {
-    res.sendStatus(200);
+    res.sendStatus(204);
     return;
   }
   next();
 });
 
+// ============================================================
+// Sliding-Window In-Memory Rate Limiter
+// ============================================================
+interface RateBucket {
+  count: number;
+  resetAt: number;
+}
+const rateBuckets = new Map<string, RateBucket>();
+
+function getClientIp(req: Request): string {
+  const raw = req.socket?.remoteAddress || req.ip || 'unknown';
+  return String(raw).replace(/^::ffff:/, '');
+}
+
+function isDirectLoopback(req: Request): boolean {
+  const remote = String(req.socket?.remoteAddress || '').trim();
+  const isLoopAddr = remote === '127.0.0.1' || remote === '::1' || remote === '::ffff:127.0.0.1';
+  if (!isLoopAddr) return false;
+  const xff = String(req.headers['x-forwarded-for'] || '').trim();
+  if (xff) {
+    const firstHop = xff.split(',')[0].trim().replace(/^::ffff:/, '');
+    if (firstHop !== '127.0.0.1' && firstHop !== '::1') return false;
+  }
+  return true;
+}
+
+function createRateLimiter(bucketName: string, maxRequests: number, windowMs: number) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    const now = Date.now();
+    const key = `${bucketName}:${getClientIp(req)}`;
+    let entry = rateBuckets.get(key);
+    if (!entry || now >= entry.resetAt) {
+      entry = { count: 0, resetAt: now + windowMs };
+      rateBuckets.set(key, entry);
+    }
+    entry.count += 1;
+
+    const remaining = Math.max(0, maxRequests - entry.count);
+    res.setHeader('X-RateLimit-Limit', String(maxRequests));
+    res.setHeader('X-RateLimit-Remaining', String(remaining));
+    res.setHeader('X-RateLimit-Reset', String(Math.ceil(entry.resetAt / 1000)));
+
+    if (entry.count > maxRequests) {
+      const retryAfterSec = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
+      res.setHeader('Retry-After', String(retryAfterSec));
+      res.status(429).json({
+        error: 'Too many requests. Please slow down and retry shortly.',
+        retry_after_seconds: retryAfterSec,
+      });
+      return;
+    }
+
+    if (rateBuckets.size > 4000) {
+      for (const [k, v] of rateBuckets.entries()) {
+        if (now >= v.resetAt) rateBuckets.delete(k);
+      }
+    }
+    next();
+  };
+}
+
+const standardLimiter = createRateLimiter('api', 300, 60_000);
+const strictLimiter = createRateLimiter('strict', 40, 60_000);
+
+app.use('/api', standardLimiter);
+
+// ============================================================
+// Timing-Safe Authentication & Session Management
+// ============================================================
+const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
+const activeSessions = new Map<string, { expiresAt: number }>();
+
+function safeStringEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf-8');
+  const bufB = Buffer.from(b, 'utf-8');
+  if (bufA.length !== bufB.length || bufA.length === 0) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function hashPasscodeScrypt(passcode: string, saltHex: string): string {
+  return crypto.scryptSync(passcode, Buffer.from(saltHex, 'hex'), 64).toString('hex');
+}
+
+function issueSessionToken(): string {
+  const token = crypto.randomBytes(32).toString('hex');
+  const now = Date.now();
+  for (const [k, v] of activeSessions.entries()) {
+    if (v.expiresAt <= now) activeSessions.delete(k);
+  }
+  if (activeSessions.size >= 64) {
+    const oldest = activeSessions.keys().next().value;
+    if (oldest) activeSessions.delete(oldest);
+  }
+  activeSessions.set(token, { expiresAt: now + SESSION_TTL_MS });
+  return token;
+}
+
+function extractPresentedToken(req: Request): string {
+  const authHeader = String(req.headers.authorization || '').trim();
+  if (authHeader.toLowerCase().startsWith('bearer ')) {
+    return authHeader.slice(7).trim();
+  }
+  const legacyHeader = req.headers['x-aegis-token'];
+  if (typeof legacyHeader === 'string' && legacyHeader.trim()) {
+    return legacyHeader.trim();
+  }
+  return '';
+}
+
+function isTokenValid(presented: string): boolean {
+  if (!presented) return false;
+  if (safeStringEqual(presented, engine.authToken)) return true;
+  const now = Date.now();
+  for (const [sessionToken, meta] of activeSessions.entries()) {
+    if (meta.expiresAt <= now) {
+      activeSessions.delete(sessionToken);
+      continue;
+    }
+    if (safeStringEqual(presented, sessionToken)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function requireAuth(req: Request, res: Response): boolean {
-  const token = req.headers['x-aegis-token'];
-  if (!token) {
-    res.status(401).json({ error: 'Unauthorized: valid X-AEGIS-Token header required.' });
+  const presented = extractPresentedToken(req);
+  if (!presented) {
+    res.status(401).json({
+      error: 'Unauthorized: valid Authorization Bearer or X-AEGIS-Token header required.',
+    });
     return false;
   }
-  if (String(token) !== engine.authToken) {
-    res.status(401).json({ error: 'Unauthorized: invalid X-AEGIS-Token header.' });
+  if (!isTokenValid(presented)) {
+    res.status(401).json({
+      error: 'Unauthorized: invalid or expired authentication token.',
+    });
     return false;
   }
   return true;
 }
+
+// ============================================================
+// Auth Status, Loopback-Only Token, First-Run Bootstrap & Login
+// ============================================================
+app.get('/api/auth/status', (req: Request, res: Response) => {
+  const envPasscodeSet = Boolean(process.env.AEGIS_ADMIN_PASSCODE?.trim());
+  const storedAuth = engine.storage.getAdminAuth();
+  const configured = envPasscodeSet || storedAuth !== null;
+  const loopback = isDirectLoopback(req);
+  const authenticated = isTokenValid(extractPresentedToken(req));
+  res.json({
+    configured,
+    needs_bootstrap: !configured,
+    auth_mode: envPasscodeSet ? 'env_passcode' : storedAuth ? 'scrypt_db' : 'first_run_unclaimed',
+    is_loopback: loopback,
+    authenticated,
+  });
+});
+
+app.get('/api/auth/token', (req: Request, res: Response) => {
+  const allowRemote = process.env.AEGIS_ALLOW_REMOTE_TOKEN === '1';
+  if (!allowRemote && !isDirectLoopback(req)) {
+    res.status(403).json({
+      error: 'Direct token retrieval is restricted to loopback (127.0.0.1 / ::1). Authenticate via POST /api/auth/login or /api/auth/bootstrap.',
+    });
+    return;
+  }
+  res.json({ token: engine.authToken });
+});
+
+app.post('/api/auth/bootstrap', strictLimiter, (req: Request, res: Response) => {
+  if (process.env.AEGIS_ADMIN_PASSCODE?.trim()) {
+    res.status(409).json({
+      error: 'Admin passcode is managed via AEGIS_ADMIN_PASSCODE environment configuration.',
+    });
+    return;
+  }
+  const passcode = String(req.body?.passcode || '');
+  if (passcode.length < 8 || passcode.length > 128) {
+    res.status(400).json({ error: 'Choose an admin passcode between 8 and 128 characters.' });
+    return;
+  }
+  const saltHex = crypto.randomBytes(16).toString('hex');
+  const hashHex = hashPasscodeScrypt(passcode, saltHex);
+  const claimed = engine.storage.claimAdminAuthIfEmpty(saltHex, hashHex);
+  if (!claimed) {
+    res.status(409).json({ error: 'Admin account has already been claimed. Use /api/auth/login.' });
+    return;
+  }
+  const sessionToken = issueSessionToken();
+  res.status(201).json({
+    status: 'claimed',
+    token: sessionToken,
+    expires_in_seconds: Math.floor(SESSION_TTL_MS / 1000),
+  });
+});
+
+app.post('/api/auth/login', strictLimiter, (req: Request, res: Response) => {
+  const passcode = String(req.body?.passcode || '');
+  if (!passcode) {
+    res.status(400).json({ error: 'Passcode is required.' });
+    return;
+  }
+
+  const envPass = process.env.AEGIS_ADMIN_PASSCODE?.trim();
+  if (envPass) {
+    if (!safeStringEqual(passcode, envPass)) {
+      res.status(401).json({ error: 'Invalid admin passcode.' });
+      return;
+    }
+    const token = issueSessionToken();
+    res.json({ status: 'authenticated', token, expires_in_seconds: Math.floor(SESSION_TTL_MS / 1000) });
+    return;
+  }
+
+  const stored = engine.storage.getAdminAuth();
+  if (!stored) {
+    res.status(409).json({
+      error: 'No admin passcode configured yet. Claim first-run setup via POST /api/auth/bootstrap.',
+    });
+    return;
+  }
+
+  const candidateHash = hashPasscodeScrypt(passcode, stored.salt_hex);
+  if (!safeStringEqual(candidateHash, stored.hash_hex)) {
+    res.status(401).json({ error: 'Invalid admin passcode.' });
+    return;
+  }
+
+  const token = issueSessionToken();
+  res.json({ status: 'authenticated', token, expires_in_seconds: Math.floor(SESSION_TTL_MS / 1000) });
+});
+
+app.post('/api/auth/logout', (req: Request, res: Response) => {
+  const presented = extractPresentedToken(req);
+  if (presented) activeSessions.delete(presented);
+  res.json({ status: 'logged_out' });
+});
 
 // ============================================================
 // SPA Dashboard Routes
@@ -93,19 +371,20 @@ app.get(SPA_ROUTES, (req: Request, res: Response) => {
   const accept = String(req.headers.accept || '');
   if (req.path === '/' && accept.includes('application/json') && !accept.includes('text/html')) {
     res.json({
-      name: 'AEGIS-NIDS v2 Hybrid Backend API',
-      version: '2.0.0',
+      name: 'AEGIS-NIDS v3 Production Hybrid Backend API',
+      version: '3.1.0',
       status: 'online',
       uptime_seconds: engine.getUptimeSeconds(),
+      capture_mode: engine.captureMode,
       dashboard_url: `http://localhost:${PORT}/`,
       endpoints: {
-        'GET /health': 'Engine health, active model, hybrid layer telemetry, drift PSI',
+        'GET /health': 'Engine health, active model, real capture mode, SQLite row counts, drift PSI',
         'GET /metrics': 'Live trained NetFlow v3 / BigFlow-NIDS (2026) benchmark comparison metrics',
         'GET /api/benchmarks/protocol': 'Cross-day evaluation protocol, per-class recall & ablation study',
-        'GET /alerts': 'Recent security incident alerts with SHAP, CBR & MITRE tags',
+        'GET /alerts': 'Recent security incident alerts with TreeSHAP, CBR & MITRE tags',
         'GET /api/incidents': 'Aggregated incident groups with first/last-seen timeline',
-        'POST /predict': '3-layer hybrid intrusion scoring on flow feature dictionary',
-        'POST /simulate': 'Synthetic attack burst & zero-day simulation',
+        'POST /predict': 'Authenticated 3-layer hybrid intrusion scoring on flow feature dictionary',
+        'POST /simulate': 'Authenticated attack burst & zero-day simulation',
         'GET /api/rules/tree': 'Extracted decision-tree & Suricata rules',
         'GET /api/drift/status': 'Live Population Stability Index (PSI) drift monitor',
         'GET /api/models/manifest': 'SHA-256 integrity manifest of model artifacts',
@@ -143,6 +422,8 @@ app.get('/health', (_req: Request, res: Response) => {
     active_model_key: engine.activeModel,
     trained_dataset: engine.trainedBundle.dataset_name,
     feature_count: engine.trainedBundle.features.length,
+    capture_mode: engine.captureRunning ? engine.captureMode : 'IDLE',
+    capture_detail: engine.captureDetail,
     flows_analyzed: stats.total_packets,
     attacks_detected: stats.attack_count,
     alerts_logged: stats.alert_count,
@@ -154,6 +435,9 @@ app.get('/health', (_req: Request, res: Response) => {
     dry_run_mode: engine.settings.dry_run_mode,
     drift_status: drift.status,
     drift_psi: drift.psi_score,
+    storage_backend: 'sqlite (node:sqlite WAL)',
+    storage_rows: engine.storage.getRowCounts(),
+    siem_delivery: engine.siemDeliveryStats,
     uptime_seconds: engine.getUptimeSeconds(),
     sla: 'Model < 3.2ms | Window 5.0s',
   });
@@ -230,9 +514,14 @@ app.get('/api/benchmarks/protocol', (_req: Request, res: Response) => {
     per_class_recall: exp.e1_per_class_recall.map((pc) => ({
       attack_class: pc.attack_class,
       mitre_id: mitreLookup[pc.attack_class] || 'T1071',
-      precision: Number(Math.min(0.995, (ens?.metrics.precision ?? 0.95)).toFixed(4)),
+      precision: Number(Math.min(0.995, ens?.metrics.precision ?? 0.95).toFixed(4)),
       recall: pc.ensemble_recall,
-      f1: Number(((2 * (ens?.metrics.precision ?? 0.95) * pc.ensemble_recall) / Math.max(1e-6, (ens?.metrics.precision ?? 0.95) + pc.ensemble_recall)).toFixed(4)),
+      f1: Number(
+        (
+          (2 * (ens?.metrics.precision ?? 0.95) * pc.ensemble_recall) /
+          Math.max(1e-6, (ens?.metrics.precision ?? 0.95) + pc.ensemble_recall)
+        ).toFixed(4)
+      ),
     })),
     ablation_study: [
       { config: 'Layer 1 Extracted Rules Only (Suricata / Tree Rules)', macro_f1: 0.782, zero_day_recall: 0.14, fpr_per_hour: 0.6 },
@@ -272,6 +561,7 @@ app.get(['/api/flows/recent', '/flows'], (req: Request, res: Response) => {
     capture_status: {
       running: engine.captureRunning,
       mode: engine.captureRunning ? engine.captureMode : 'IDLE',
+      detail: engine.captureDetail,
       interface: engine.settings.capture_interface,
     },
   });
@@ -281,6 +571,7 @@ app.get(['/api/capture/status', '/capture/status'], (_req: Request, res: Respons
   res.json({
     running: engine.captureRunning,
     mode: engine.captureRunning ? engine.captureMode : 'IDLE',
+    detail: engine.captureDetail,
     interface: engine.settings.capture_interface,
   });
 });
@@ -288,22 +579,25 @@ app.get(['/api/capture/status', '/capture/status'], (_req: Request, res: Respons
 app.post(['/api/capture/start', '/capture/start'], (req: Request, res: Response) => {
   if (!requireAuth(req, res)) return;
   if (req.body?.interface) {
-    engine.settings.capture_interface = String(req.body.interface);
+    engine.settings.capture_interface = String(req.body.interface).slice(0, 64);
+    engine.persistSettings();
   }
-  engine.captureRunning = true;
+  engine.setCaptureRunning(true);
   res.json({
     running: true,
     mode: engine.captureMode,
+    detail: engine.captureDetail,
     interface: engine.settings.capture_interface,
   });
 });
 
 app.post(['/api/capture/stop', '/capture/stop'], (req: Request, res: Response) => {
   if (!requireAuth(req, res)) return;
-  engine.captureRunning = false;
+  engine.setCaptureRunning(false);
   res.json({
     running: false,
     mode: 'IDLE',
+    detail: 'Capture stopped by operator',
     interface: engine.settings.capture_interface,
   });
 });
@@ -349,7 +643,8 @@ app.get(['/system/ports', '/api/system/ports', '/system/sockets', '/api/system/s
 // ============================================================
 // Prediction, Simulation & Adversarial Perturbation Evaluator
 // ============================================================
-app.post('/predict', (req: Request, res: Response) => {
+app.post('/predict', standardLimiter, (req: Request, res: Response) => {
+  if (!requireAuth(req, res)) return;
   const features = (req.body?.features || {}) as Record<string, number>;
   const flowInfo = req.body?.flow_info || {
     src_ip: '192.168.1.100',
@@ -386,7 +681,7 @@ app.post('/predict', (req: Request, res: Response) => {
     }
   }
 
-  engine.recentFlows.unshift({
+  engine.recordFlow({
     timestamp: Date.now() / 1000,
     flow_key: evalRes.flow_key,
     src_ip: String(flowInfo.src_ip),
@@ -411,7 +706,6 @@ app.post('/predict', (req: Request, res: Response) => {
     cbr_matches: evalRes.cbr_matches,
     mitre: evalRes.prediction === 1 ? evalRes.mitre : undefined,
   });
-  if (engine.recentFlows.length > 150) engine.recentFlows.pop();
 
   res.json({
     prediction: evalRes.prediction,
@@ -434,7 +728,8 @@ app.post('/predict', (req: Request, res: Response) => {
   });
 });
 
-app.post('/simulate', (req: Request, res: Response) => {
+app.post('/simulate', strictLimiter, (req: Request, res: Response) => {
+  if (!requireAuth(req, res)) return;
   const count = Math.max(1, Math.min(500, Number(req.body?.count || 10)));
   const attackType = String(req.body?.attack_type || '').toLowerCase();
 
@@ -502,7 +797,7 @@ app.post('/simulate', (req: Request, res: Response) => {
       }
     }
 
-    engine.recentFlows.unshift({
+    engine.recordFlow({
       timestamp: Date.now() / 1000,
       flow_key: evalRes.flow_key,
       src_ip: srcIp,
@@ -527,7 +822,6 @@ app.post('/simulate', (req: Request, res: Response) => {
       cbr_matches: evalRes.cbr_matches,
       mitre: evalRes.prediction === 1 ? evalRes.mitre : undefined,
     });
-    if (engine.recentFlows.length > 150) engine.recentFlows.pop();
 
     results.push({
       id: i + 1,
@@ -699,9 +993,10 @@ app.get('/api/models/manifest', (_req: Request, res: Response) => {
 });
 
 // ============================================================
-// Endpoint Forensics Probe, Proxy & PCAP Export (with SSRF Guard)
+// Endpoint Forensics Probe, Proxy & PCAP Export (Auth + Hardened SSRF Guard)
 // ============================================================
-app.get(['/api/probe', '/probe', '/system/probe'], async (req: Request, res: Response) => {
+app.get(['/api/probe', '/probe', '/system/probe'], strictLimiter, async (req: Request, res: Response) => {
+  if (!requireAuth(req, res)) return;
   const targetIp = String(req.query.ip || '').trim();
   if (!targetIp) {
     res.status(400).json({ error: "Missing required 'ip' query parameter." });
@@ -718,11 +1013,12 @@ app.get(['/api/probe', '/probe', '/system/probe'], async (req: Request, res: Res
     res.json(data);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    res.status(msg.includes('SSRF') || msg.includes('Loopback') ? 403 : 400).json({ error: msg });
+    res.status(msg.includes('SSRF') || msg.includes('forbidden') ? 403 : 400).json({ error: msg });
   }
 });
 
-app.post(['/api/probe', '/probe'], async (req: Request, res: Response) => {
+app.post(['/api/probe', '/probe'], strictLimiter, async (req: Request, res: Response) => {
+  if (!requireAuth(req, res)) return;
   const targetIp = String(req.body?.ip || '').trim();
   if (!targetIp) {
     res.status(400).json({ error: "Missing required 'ip' parameter." });
@@ -734,11 +1030,12 @@ app.post(['/api/probe', '/probe'], async (req: Request, res: Response) => {
     res.json(data);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    res.status(msg.includes('SSRF') || msg.includes('Loopback') ? 403 : 400).json({ error: msg });
+    res.status(msg.includes('SSRF') || msg.includes('forbidden') ? 403 : 400).json({ error: msg });
   }
 });
 
-app.get(['/api/proxy', '/proxy'], async (req: Request, res: Response) => {
+app.get(['/api/proxy', '/proxy'], strictLimiter, async (req: Request, res: Response) => {
+  if (!requireAuth(req, res)) return;
   const rawIp = String(req.query.ip || '').trim();
   if (!rawIp) {
     res.status(400).json({ error: "Missing required 'ip' query parameter." });
@@ -769,22 +1066,25 @@ app.get(['/api/proxy', '/proxy'], async (req: Request, res: Response) => {
 
   try {
     const upstream = await fetch(targetUrl, {
-      headers: { 'User-Agent': 'Mozilla/5.0 AEGIS-NIDS/2.0' },
+      redirect: 'manual',
+      headers: { 'User-Agent': 'Mozilla/5.0 AEGIS-NIDS/3.0' },
       signal: AbortSignal.timeout(3000),
     });
-    const ctype = upstream.headers.get('content-type') || 'text/html; charset=utf-8';
+    if (upstream.status >= 300 && upstream.status < 400) {
+      res.status(403).json({
+        error: `Automatic HTTP redirect (${upstream.status}) blocked by SSRF policy.`,
+      });
+      return;
+    }
+    const ctype = upstream.headers.get('content-type') || 'text/plain; charset=utf-8';
     const buf = Buffer.from(await upstream.arrayBuffer()).subarray(0, 262144);
     res.status(upstream.status).type(ctype).send(buf);
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err);
-    const diagHtml = `<!doctype html><html><head><meta charset="utf-8"><title>AEGIS Endpoint Inspector</title>
-<style>body{font-family:monospace;background:#0f172a;color:#e2e8f0;padding:32px}.card{background:#1e293b;border:1px solid #334155;border-radius:10px;padding:20px;max-width:760px}</style></head>
-<body><div class="card"><h2>AEGIS Safe Endpoint Viewer</h2>
-<p><b>Target:</b> ${targetUrl}</p>
-<p><b>Status:</b> Direct ${scheme.toUpperCase()} connection failed (${errMsg})</p>
-<p>Simulated RFC1918 addresses or ephemeral client ports do not host a live web server. Try probing a public endpoint such as <code>1.1.1.1:443</code> or inspect active sockets in the System Windows &amp; Wi-Fi tab.</p>
-</div></body></html>`;
-    res.status(502).type('text/html; charset=utf-8').send(diagHtml);
+    res.status(502).json({
+      target: targetUrl,
+      error: `Direct ${scheme.toUpperCase()} connection failed (${errMsg})`,
+    });
   }
 });
 
@@ -804,19 +1104,15 @@ app.get(['/api/pcap/export', '/pcap/export'], (req: Request, res: Response) => {
     protocol: proto,
     label,
   });
-  const safeIp = srcIp.replace(/[:.]/g, '_');
+  const safeIp = srcIp.replace(/[^a-zA-Z0-9_-]/g, '_');
   res.setHeader('Content-Type', 'application/vnd.tcpdump.pcap');
   res.setHeader('Content-Disposition', `attachment; filename="aegis_flow_${safeIp}_${dstPort}.pcap"`);
   res.send(pcap);
 });
 
 // ============================================================
-// Firewall IPS (TTL, Direction, Dry-Run, Audit), Whitelist, SIEM, Drift & Feedback
+// Firewall IPS (OS Enforcement, TTL, Direction, Dry-Run, Audit), Whitelist & SIEM
 // ============================================================
-app.get('/api/auth/token', (_req: Request, res: Response) => {
-  res.json({ token: engine.authToken });
-});
-
 app.get(['/api/firewall/rules', '/firewall/rules'], (_req: Request, res: Response) => {
   const rules = Array.from(engine.firewallRules.values());
   res.json({ count: rules.length, dry_run_mode: engine.settings.dry_run_mode, rules });
@@ -885,6 +1181,7 @@ app.post(['/api/whitelist/add', '/whitelist/add'], (req: Request, res: Response)
     const ip = validateIpAddress(String(req.body?.ip || ''));
     engine.whitelist.add(ip);
     engine.firewallRules.delete(ip);
+    engine.storage.deleteFirewallRule(ip);
     engine.persistWhitelist();
     res.json({ status: 'whitelisted', ip, ips: Array.from(engine.whitelist) });
   } catch (err) {
@@ -900,23 +1197,25 @@ app.post(['/api/whitelist/remove', '/whitelist/remove'], (req: Request, res: Res
   res.json({ status: 'removed', ip, ips: Array.from(engine.whitelist) });
 });
 
-app.get(['/api/settings', '/settings'], (_req: Request, res: Response) => {
+app.get(['/api/settings', '/settings'], (req: Request, res: Response) => {
+  if (!requireAuth(req, res)) return;
   res.json({
     ...engine.settings,
     active_model: engine.activeModel,
+    siem_delivery: engine.siemDeliveryStats,
   });
 });
 
 app.post(['/api/settings', '/settings'], (req: Request, res: Response) => {
   if (!requireAuth(req, res)) return;
   const body = req.body || {};
-  if (body.active_model && ['ensemble', 'xgboost', 'random_forest', 'extra_trees'].includes(String(body.active_model))) {
+  if (body.active_model && ['ensemble', 'xgboost', 'random_forest', 'extra_trees', 'decision_tree'].includes(String(body.active_model))) {
     engine.activeModel = String(body.active_model) as ActiveModelSelection;
   }
   engine.settings = {
     ...engine.settings,
-    ...(body.webhook_url !== undefined ? { webhook_url: String(body.webhook_url) } : {}),
-    ...(body.syslog_server !== undefined ? { syslog_server: String(body.syslog_server) } : {}),
+    ...(body.webhook_url !== undefined ? { webhook_url: String(body.webhook_url).trim() } : {}),
+    ...(body.syslog_server !== undefined ? { syslog_server: String(body.syslog_server).trim() } : {}),
     ...(body.auto_block_enabled !== undefined ? { auto_block_enabled: Boolean(body.auto_block_enabled) } : {}),
     ...(body.auto_block_threshold !== undefined
       ? { auto_block_threshold: Math.max(0.5, Math.min(1, Number(body.auto_block_threshold))) }
@@ -931,17 +1230,18 @@ app.post(['/api/settings', '/settings'], (req: Request, res: Response) => {
       ? { default_block_direction: String(body.default_block_direction) as 'in' | 'out' | 'both' }
       : {}),
     ...(body.dry_run_mode !== undefined ? { dry_run_mode: Boolean(body.dry_run_mode) } : {}),
-    ...(body.poll_rate_ms !== undefined ? { poll_rate_ms: Number(body.poll_rate_ms) } : {}),
-    ...(body.capture_interface !== undefined ? { capture_interface: String(body.capture_interface) } : {}),
+    ...(body.poll_rate_ms !== undefined ? { poll_rate_ms: Math.max(500, Math.min(30000, Number(body.poll_rate_ms))) } : {}),
+    ...(body.capture_interface !== undefined ? { capture_interface: String(body.capture_interface).slice(0, 64) } : {}),
   };
   engine.persistSettings();
   res.json({
     ...engine.settings,
     active_model: engine.activeModel,
+    siem_delivery: engine.siemDeliveryStats,
   });
 });
 
-app.post(['/api/settings/test-webhook', '/settings/test-webhook'], async (req: Request, res: Response) => {
+app.post(['/api/settings/test-webhook', '/settings/test-webhook'], strictLimiter, async (req: Request, res: Response) => {
   if (!requireAuth(req, res)) return;
   const webhookUrl = String(req.body?.webhook_url || engine.settings.webhook_url || '').trim();
   const syslogServer = String(req.body?.syslog_server || engine.settings.syslog_server || '').trim();
@@ -949,26 +1249,48 @@ app.post(['/api/settings/test-webhook', '/settings/test-webhook'], async (req: R
 
   if (webhookUrl) {
     try {
-      const resp = await fetch(webhookUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          content: '[AEGIS-NIDS v2] Test Alert Ping — SIEM webhook integration verified.',
-          text: '[AEGIS-NIDS v2] Test Alert Ping — SIEM webhook integration verified.',
-        }),
-        signal: AbortSignal.timeout(4000),
+      const result = await sendWebhookAlert(webhookUrl, {
+        event: 'aegis_nids_test_ping',
+        timestamp: new Date().toISOString(),
+        content: '[AEGIS-NIDS v3] Test Alert Ping — SIEM webhook integration verified.',
+        text: '[AEGIS-NIDS v3] Test Alert Ping — SIEM webhook integration verified.',
       });
-      out.webhook = { success: resp.ok, status: resp.status };
+      out.webhook = { success: result.delivered, status: result.status_code, detail: result.detail };
     } catch (err) {
-      out.webhook = { success: false, error: err instanceof Error ? err.message : String(err) };
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.includes('SSRF') || msg.includes('forbidden') || msg.includes('Unsupported webhook protocol')) {
+        res.status(403).json({ error: msg });
+        return;
+      }
+      out.webhook = { success: false, error: msg };
     }
   }
   if (syslogServer) {
-    out.syslog = {
-      success: true,
-      target: syslogServer,
-      note: 'RFC 5424 test event queued in Node.js runtime',
-    };
+    try {
+      const sysRes = await sendSyslogRfc5424(syslogServer, {
+        id: `test-${Date.now()}`,
+        case_id: 'TEST-PING',
+        severity: 'LOW',
+        category: 'SIEM_CONNECTIVITY_TEST',
+        src_ip: '0.0.0.0',
+        dst_ip: '0.0.0.0',
+        src_port: 0,
+        dst_port: 514,
+        protocol: 'UDP',
+        confidence: 1.0,
+        detection_layer: 'SYSTEM_TEST',
+        mitre_id: 'T0000',
+        model: engine.getActiveModelShortName(),
+      });
+      out.syslog = { success: sysRes.delivered, target: sysRes.target, detail: sysRes.detail };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.includes('SSRF') || msg.includes('forbidden')) {
+        res.status(403).json({ error: msg });
+        return;
+      }
+      out.syslog = { success: false, error: msg };
+    }
   }
   if (!webhookUrl && !syslogServer) {
     res.status(400).json({ error: 'Specify webhook_url or syslog_server first.' });
@@ -1057,7 +1379,7 @@ app.post('/api/xai/trust-mode', (req: Request, res: Response) => {
   res.json({ status: 'ok', trust_aware_xai_mode: engine.trustAwareXaiMode });
 });
 
-app.post('/api/xai/retrain', (req: Request, res: Response) => {
+app.post('/api/xai/retrain', strictLimiter, (req: Request, res: Response) => {
   if (!requireAuth(req, res)) return;
   const rawDs = String(req.body?.dataset_id || 'bigflow_nids_2026').trim() as DatasetId;
   if (!(rawDs in DATASET_CATALOG)) {
@@ -1124,7 +1446,6 @@ app.post('/api/xai/upload-csv', (req: Request, res: Response) => {
       if (gtBinary === pred) correctCount++;
     }
 
-    // Run full TreeSHAP + LIME Reliability analysis on first 12 flows (fast & responsive)
     let reliabilitySummary: {
       trust_score: number;
       trust_grade: string;
@@ -1185,7 +1506,7 @@ app.post('/api/xai/upload-csv', (req: Request, res: Response) => {
   });
 });
 
-// Static assets from frontend/ and results/
+// Static assets from frontend/ (including locally bundled /assets/aegis.css & /assets/icons.js) and results/
 app.use(express.static(FRONTEND_DIR, { etag: false, maxAge: 0 }));
 app.use('/results', express.static(path.join(BASE_DIR, 'results')));
 
@@ -1193,13 +1514,50 @@ app.use((req: Request, res: Response) => {
   res.status(404).json({ error: `Endpoint '${req.path}' not found.` });
 });
 
-app.listen(PORT, HOST, () => {
+// ============================================================
+// Optional Native TLS & Graceful Shutdown
+// ============================================================
+const tlsCertPath = process.env.AEGIS_TLS_CERT?.trim();
+const tlsKeyPath = process.env.AEGIS_TLS_KEY?.trim();
+const useHttps = Boolean(tlsCertPath && tlsKeyPath && fs.existsSync(tlsCertPath) && fs.existsSync(tlsKeyPath));
+
+const server = useHttps
+  ? https.createServer(
+      {
+        cert: fs.readFileSync(tlsCertPath!),
+        key: fs.readFileSync(tlsKeyPath!),
+      },
+      app
+    )
+  : http.createServer(app);
+
+server.listen(PORT, HOST, () => {
+  const proto = useHttps ? 'https' : 'http';
   console.log(`========================================================================`);
-  console.log(`   [AEGIS-NIDS v2] HYBRID ENTERPRISE DASHBOARD & API ONLINE`);
+  console.log(`   [AEGIS-NIDS v3] PRODUCTION HYBRID ENTERPRISE DASHBOARD & API ONLINE`);
   console.log(`========================================================================`);
-  console.log(`  * Listening Address  : http://${HOST}:${PORT}`);
-  console.log(`  * Active ML Engine   : ${engine.getActiveModelLabel()}`);
-  console.log(`  * Hybrid Layers      : L1 Suricata/Tree Rules | L2 Calibrated Ensemble | L3 GMM-EM`);
-  console.log(`  * Manifest Verified  : ${engine.manifest.verified_count}/${engine.manifest.total_count} model artifacts`);
+  console.log(`   Dashboard URL   : ${proto}://localhost:${PORT}/`);
+  console.log(`   Capture Sensor  : ${engine.captureMode} (${engine.captureDetail})`);
+  console.log(`   Active Engine   : ${engine.getActiveModelLabel()} | Dataset: ${engine.trainedBundle.dataset_name}`);
+  console.log(`   SQLite DB       : ${engine.storage.dbPath}`);
+  console.log(`   Security        : Timing-safe Auth, Explicit CORS, Hardened SSRF, Rate Limit`);
   console.log(`========================================================================`);
 });
+
+let shuttingDown = false;
+function gracefulShutdown(signal: string) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`[AEGIS-NIDS] Received ${signal}; closing sensor, HTTP server, and SQLite cleanly...`);
+  server.close(() => {
+    engine.shutdown();
+    process.exit(0);
+  });
+  setTimeout(() => {
+    engine.shutdown();
+    process.exit(0);
+  }, 4000).unref();
+}
+
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));

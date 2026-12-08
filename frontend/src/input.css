@@ -1,0 +1,90 @@
+@import "tailwindcss";
+@source "../index.html";
+
+@theme {
+  --color-status-critical: #EF4444;
+  --color-status-critical-bg: #FEF2F2;
+  --color-status-critical-border: #FECACA;
+  --color-status-warning: #F59E0B;
+  --color-status-warning-bg: #FFFBEB;
+  --color-status-warning-border: #FDE68A;
+  --color-status-benign: #10B981;
+  --color-status-benign-bg: #ECFDF5;
+  --color-status-benign-border: #A7F3D0;
+  --color-status-info: #0284C7;
+  --color-status-info-bg: #F0F9FF;
+  --color-status-info-border: #BAE6FD;
+  --color-bg-app: #F8FAFC;
+  --color-bg-surface: #FFFFFF;
+  --color-bg-muted: #F1F5F9;
+  --color-border-default: #E2E8F0;
+  --color-border-active: #CBD5E1;
+  --color-text-main: #0F172A;
+  --color-text-body: #334155;
+  --color-text-muted: #64748B;
+  --color-text-inverse: #FFFFFF;
+  --color-brand-primary: #4F46E5;
+  --color-brand-hover: #4338CA;
+  --color-brand-light: #EEF2FF;
+  --color-primary-container: #4F46E5;
+  --color-surface-container-lowest: #FFFFFF;
+  --color-surface-container-low: #EFF4FF;
+  --color-surface-container: #E5EEFF;
+  --color-surface-container-high: #DCE9FF;
+  --color-surface-container-highest: #D3E4FE;
+  --color-inverse-surface: #213145;
+  --color-inverse-on-surface: #EAF1FF;
+  --color-tertiary-container: #006E4B;
+
+  --font-body: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+}
+
+body {
+  font-family: var(--font-body);
+  background-color: #F8FAFC;
+  color: #334155;
+}
+
+.font-mono-code {
+  font-family: var(--font-mono);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #F1F5F9;
+}
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
+
+.nav-active {
+  background-color: #EEF2FF !important;
+  color: #4F46E5 !important;
+  font-weight: 600 !important;
+  border-bottom: 2px solid #4F46E5 !important;
+}
+
+.material-symbols-outlined {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  vertical-align: middle;
+  width: 1em;
+  height: 1em;
+  flex-shrink: 0;
+}
+
+.material-symbols-outlined svg {
+  width: 1em;
+  height: 1em;
+  display: block;
+}

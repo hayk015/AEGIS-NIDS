@@ -7,10 +7,8 @@
   <meta name="description" content="Enterprise Threat Intelligence & ML Ensemble Network Intrusion Detection and Prevention Dashboard"/>
   <meta property="og:title" content="AEGIS-NIDS"/>
   <meta property="og:description" content="Enterprise Threat Intelligence & ML Ensemble Network Intrusion Detection and Prevention Dashboard"/>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+  <link rel="stylesheet" href="/assets/aegis.css"/>
+  <script src="/assets/icons.js" defer></script>
   <script>
     (function () {
       function isBrowserExtensionNoise(msg, filename, stack) {
@@ -37,71 +35,37 @@
       }, true);
     })();
   </script>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script id="tailwind-config">
-    tailwind.config = {
-      darkMode: "class",
-      theme: {
-        extend: {
-          colors: {
-            "status-critical": "#EF4444",
-            "status-critical-bg": "#FEF2F2",
-            "status-critical-border": "#FECACA",
-            "status-warning": "#F59E0B",
-            "status-warning-bg": "#FFFBEB",
-            "status-warning-border": "#FDE68A",
-            "status-benign": "#10B981",
-            "status-benign-bg": "#ECFDF5",
-            "status-benign-border": "#A7F3D0",
-            "status-info": "#0284C7",
-            "status-info-bg": "#F0F9FF",
-            "status-info-border": "#BAE6FD",
-            "bg-app": "#F8FAFC",
-            "bg-surface": "#FFFFFF",
-            "bg-muted": "#F1F5F9",
-            "border-default": "#E2E8F0",
-            "border-active": "#CBD5E1",
-            "text-main": "#0F172A",
-            "text-body": "#334155",
-            "text-muted": "#64748B",
-            "text-inverse": "#FFFFFF",
-            "brand-primary": "#4F46E5",
-            "brand-hover": "#4338CA",
-            "brand-light": "#EEF2FF",
-            "primary-container": "#4F46E5",
-            "surface-container-lowest": "#FFFFFF",
-            "surface-container-low": "#EFF4FF",
-            "surface-container": "#E5EEFF",
-            "surface-container-high": "#DCE9FF",
-            "surface-container-highest": "#D3E4FE",
-            "inverse-surface": "#213145",
-            "inverse-on-surface": "#EAF1FF",
-            "tertiary-container": "#006E4B"
-          },
-          fontFamily: {
-            body: ["Geist", "sans-serif"],
-            mono: ["JetBrains Mono", "monospace"]
-          }
-        }
-      }
-    };
-  </script>
-  <style>
-    body { font-family: 'Geist', sans-serif; background-color: #F8FAFC; color: #334155; }
-    .font-mono-code { font-family: 'JetBrains Mono', monospace; }
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #F1F5F9; }
-    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 3px; }
-    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
-    .nav-active {
-      background-color: #EEF2FF !important;
-      color: #4F46E5 !important;
-      font-weight: 600 !important;
-      border-bottom: 2px solid #4F46E5 !important;
-    }
-  </style>
 </head>
 <body class="min-h-screen bg-bg-app flex flex-col">
+
+  <!-- Inline Admin Unlock / First-Run Passcode Modal (for remote hosts where loopback token is restricted) -->
+  <div id="aegis-auth-modal" class="hidden fixed inset-0 z-[90] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-bg-surface border border-border-default rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-lg bg-brand-light text-brand-primary flex items-center justify-center">
+            <span class="material-symbols-outlined text-lg">lock</span>
+          </div>
+          <div>
+            <h3 id="aegis-auth-title" class="text-sm font-bold text-text-main">Operator Authentication</h3>
+            <p id="aegis-auth-subtitle" class="text-[11px] text-text-muted">Sign in to run IPS, settings, probe, or simulation actions.</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeAdminAuthModal()" class="p-1.5 rounded-lg text-text-muted hover:bg-bg-muted">
+          <span class="material-symbols-outlined text-base">close</span>
+        </button>
+      </div>
+      <div class="space-y-2">
+        <label for="aegis-auth-passcode" class="block text-xs font-semibold text-text-body">Admin Passcode (min 8 chars)</label>
+        <input id="aegis-auth-passcode" type="password" autocomplete="current-password" placeholder="Enter operator passcode..." class="w-full px-3 py-2 text-xs rounded-lg border border-border-default bg-bg-app text-text-main focus:outline-none focus:border-brand-primary font-mono-code"/>
+        <p id="aegis-auth-error" class="hidden text-[11px] text-status-critical font-medium"></p>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button type="button" onclick="closeAdminAuthModal()" class="px-3 py-1.5 rounded-lg border border-border-default text-xs font-semibold text-text-body hover:bg-bg-muted">Cancel</button>
+        <button id="aegis-auth-submit" type="button" onclick="submitAdminAuth()" class="px-4 py-1.5 rounded-lg bg-brand-primary hover:bg-brand-hover text-white text-xs font-semibold">Unlock Controls</button>
+      </div>
+    </div>
+  </div>
 
   <!-- ========================================== -->
   <!-- 1. GLOBAL STITCH HEADER NAVIGATION         -->
@@ -3269,10 +3233,18 @@
       if (diagAlert) diagAlert.classList.add('hidden');
 
       try {
+        await ensureApiToken();
         const apiBase = STATE.apiBase || window.location.origin;
-        const resp = await fetch(`${apiBase}/api/probe?ip=${encodeURIComponent(ip)}&port=${encodeURIComponent(port)}&allow_local=1`);
+        const resp = await fetch(`${apiBase}/api/probe?ip=${encodeURIComponent(ip)}&port=${encodeURIComponent(port)}&allow_local=1`, {
+          headers: authHeaders()
+        });
+        if (resp.status === 401) {
+          openAdminAuthModal('Authenticate to run remote endpoint probes.');
+          throw new Error('Operator authentication required (HTTP 401).');
+        }
         if (!resp.ok) {
-          throw new Error(`Probe failed with HTTP ${resp.status}`);
+          const errPayload = await resp.json().catch(() => ({}));
+          throw new Error(errPayload.error || `Probe failed with HTTP ${resp.status}`);
         }
         const data = await resp.json();
 
@@ -3400,22 +3372,102 @@
       }
     }
 
-    // --- API Token Management (v2 Security) ---
+    // --- API Token & Operator Session Management (Memory-Only Bearer Token) ---
     let AEGIS_API_TOKEN = '';
-    async function ensureApiToken() {
+    let AEGIS_AUTH_NEEDS_BOOTSTRAP = false;
+
+    async function refreshAuthStatus() {
+      try {
+        const res = await fetch(`${STATE.apiBase}/api/auth/status`, {
+          headers: AEGIS_API_TOKEN ? { Authorization: `Bearer ${AEGIS_API_TOKEN}` } : {}
+        });
+        if (res.ok) {
+          const st = await res.json();
+          AEGIS_AUTH_NEEDS_BOOTSTRAP = Boolean(st.needs_bootstrap);
+          return st;
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    function openAdminAuthModal(reasonText) {
+      const modal = document.getElementById('aegis-auth-modal');
+      const title = document.getElementById('aegis-auth-title');
+      const sub = document.getElementById('aegis-auth-subtitle');
+      const submit = document.getElementById('aegis-auth-submit');
+      const errEl = document.getElementById('aegis-auth-error');
+      if (errEl) { errEl.classList.add('hidden'); errEl.innerText = ''; }
+      if (AEGIS_AUTH_NEEDS_BOOTSTRAP) {
+        if (title) title.innerText = 'First-Run Admin Setup';
+        if (sub) sub.innerText = reasonText || 'Choose an admin passcode (min 8 chars) to claim operator controls.';
+        if (submit) submit.innerText = 'Claim Admin Passcode';
+      } else {
+        if (title) title.innerText = 'Operator Sign-In';
+        if (sub) sub.innerText = reasonText || 'Enter your admin passcode to unlock protected SOC controls.';
+        if (submit) submit.innerText = 'Unlock Controls';
+      }
+      if (modal) modal.classList.remove('hidden');
+      setTimeout(() => document.getElementById('aegis-auth-passcode')?.focus(), 50);
+    }
+
+    function closeAdminAuthModal() {
+      document.getElementById('aegis-auth-modal')?.classList.add('hidden');
+    }
+
+    async function submitAdminAuth() {
+      const input = document.getElementById('aegis-auth-passcode');
+      const errEl = document.getElementById('aegis-auth-error');
+      const passcode = String(input?.value || '');
+      if (passcode.length < 8) {
+        if (errEl) { errEl.innerText = 'Passcode must be at least 8 characters.'; errEl.classList.remove('hidden'); }
+        return;
+      }
+      const endpoint = AEGIS_AUTH_NEEDS_BOOTSTRAP ? '/api/auth/bootstrap' : '/api/auth/login';
+      try {
+        const res = await fetch(`${STATE.apiBase}${endpoint}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ passcode })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.token) {
+          AEGIS_API_TOKEN = data.token;
+          AEGIS_AUTH_NEEDS_BOOTSTRAP = false;
+          if (input) input.value = '';
+          closeAdminAuthModal();
+          showToast('Operator session unlocked in memory.', 'benign');
+          loadSiemSettings();
+        } else {
+          if (errEl) { errEl.innerText = data.error || 'Authentication failed.'; errEl.classList.remove('hidden'); }
+        }
+      } catch (e) {
+        if (errEl) { errEl.innerText = 'Unable to contact authentication endpoint.'; errEl.classList.remove('hidden'); }
+      }
+    }
+
+    async function ensureApiToken(promptOnRemote = false) {
       if (AEGIS_API_TOKEN) return AEGIS_API_TOKEN;
       try {
         const res = await fetch(`${STATE.apiBase}/api/auth/token`);
         if (res.ok) {
           const data = await res.json();
           AEGIS_API_TOKEN = data.token || '';
+          return AEGIS_API_TOKEN;
         }
       } catch (e) {}
+      await refreshAuthStatus();
+      if (promptOnRemote && !AEGIS_API_TOKEN) {
+        openAdminAuthModal();
+      }
       return AEGIS_API_TOKEN;
     }
+
     function authHeaders(extra = {}) {
       const h = { 'Content-Type': 'application/json', ...extra };
-      if (AEGIS_API_TOKEN) h['X-AEGIS-Token'] = AEGIS_API_TOKEN;
+      if (AEGIS_API_TOKEN) {
+        h['Authorization'] = `Bearer ${AEGIS_API_TOKEN}`;
+        h['X-AEGIS-Token'] = AEGIS_API_TOKEN;
+      }
       return h;
     }
 
@@ -3634,12 +3686,18 @@
       appendLog(`INGRESS: Dispatched ${count} synthetic ${STATE.currentPreset.toUpperCase()} flows to ${target}...`, 'text-sky-300');
 
       try {
+        await ensureApiToken(true);
         const res = await fetch(`${STATE.apiBase}/simulate`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: authHeaders(),
           body: JSON.stringify({ count: count, attack_type: STATE.currentPreset }),
           signal: AbortSignal.timeout(4000)
         });
+        if (res.status === 401) {
+          openAdminAuthModal('Sign in to execute Attack Simulation bursts.');
+          appendLog('AUTH REQUIRED: Unlock operator controls to run live /simulate bursts.', 'text-amber-300 font-bold');
+          return;
+        }
 
         if (res.ok) {
           const data = await res.json();
@@ -3763,11 +3821,17 @@
     async function executePcapReplay() {
       appendLog('BIGFLOW-NIDS REPLAY: Streaming 100 harmonized NetFlow v3 test vectors through active trained models...', 'text-primary-container');
       try {
+        await ensureApiToken(true);
         const res = await fetch(`${STATE.apiBase}/simulate`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: authHeaders(),
           body: JSON.stringify({ count: 100, attack_ratio: 0.5, attack_type: 'mixed' })
         });
+        if (res.status === 401) {
+          openAdminAuthModal('Sign in to run NetFlow v3 replay benchmarks.');
+          appendLog('AUTH REQUIRED: Unlock operator controls to execute replay.', 'text-amber-300 font-bold');
+          return;
+        }
         const data = await res.json();
         if (!res.ok) {
           appendLog(`REPLAY ERROR: ${data.error || res.statusText}`, 'text-status-critical font-bold');
@@ -5543,7 +5607,10 @@
 
     async function loadSiemSettings() {
       try {
-        const res = await fetch(`${STATE.apiBase}/api/settings`);
+        await ensureApiToken(false);
+        const res = await fetch(`${STATE.apiBase}/api/settings`, {
+          headers: authHeaders()
+        });
         if (res.ok) {
           const cfg = await res.json();
           const wh = document.getElementById('cfg-webhook');
