@@ -1,0 +1,68 @@
+{
+  "generated_at": "2026-12-08T15:08:16.486Z",
+  "algorithm": "SHA-256",
+  "artifacts": [
+    {
+      "file": "adaboost.pkl",
+      "size_bytes": 69078,
+      "sha256": "4327b032d516b42730c03149e1d3575c6bbb989409f7ff463761f9d51c5efd4f",
+      "format": "pickle (verify hash before load)",
+      "verified": true,
+      "warning": "Legacy pickle artifact — SHA-256 pinned; migrate to ONNX/UBJ for untrusted loads"
+    },
+    {
+      "file": "best_model.txt",
+      "size_bytes": 11,
+      "sha256": "39a39fb0ebe520ec665301d182326b69e09aa0f0c4d88408becf32de266d2116",
+      "format": "txt",
+      "verified": true
+    },
+    {
+      "file": "feature_columns.pkl",
+      "size_bytes": 803,
+      "sha256": "5255890e289cdafb97bcd557869574c1c653c98bf9b939b578ff2c5aa522e13b",
+      "format": "pickle (verify hash before load)",
+      "verified": true,
+      "warning": "Legacy pickle artifact — SHA-256 pinned; migrate to ONNX/UBJ for untrusted loads"
+    },
+    {
+      "file": "label_encoder.pkl",
+      "size_bytes": 698,
+      "sha256": "1a52f57e8062a1c854e455c61c1c0ead064f6203bdca1106291041dd14fc91f9",
+      "format": "pickle (verify hash before load)",
+      "verified": true,
+      "warning": "Legacy pickle artifact — SHA-256 pinned; migrate to ONNX/UBJ for untrusted loads"
+    },
+    {
+      "file": "label_map.pkl",
+      "size_bytes": 599,
+      "sha256": "31ee22069ced07df25c2a0b1a56ca6a69182c0969d65f9bde13165d27ac15730",
+      "format": "pickle (verify hash before load)",
+      "verified": true,
+      "warning": "Legacy pickle artifact — SHA-256 pinned; migrate to ONNX/UBJ for untrusted loads"
+    },
+    {
+      "file": "scaler.pkl",
+      "size_bytes": 1647,
+      "sha256": "b3e8f60d8a6042311f1878cf1e1aa7239c8314dbe5612efda92c2d5cfedd9e15",
+      "format": "pickle (verify hash before load)",
+      "verified": true,
+      "warning": "Legacy pickle artifact — SHA-256 pinned; migrate to ONNX/UBJ for untrusted loads"
+    },
+    {
+      "file": "xai_nids_v3_bundle.json",
+      "size_bytes": 446282,
+      "sha256": "abd45bddd3a1aad53609e8ca4a8340d83c669e6751de8637341237fd3425a54b",
+      "format": "json",
+      "verified": true
+    },
+    {
+      "file": "xgboost.pkl",
+      "size_bytes": 477283,
+      "sha256": "45ae0efb23227db774604eb01452e846e9b1be89ec05c5369c1ff42cc9740421",
+      "format": "pickle (verify hash before load)",
+      "verified": true,
+      "warning": "Legacy pickle artifact — SHA-256 pinned; migrate to ONNX/UBJ for untrusted loads"
+    }
+  ]
+}

@@ -20,9 +20,34 @@ import {
   evaluateUnsupervisedAnomaly,
   validateSafeProbeTarget,
 } from './v2_modules.js';
+import {
+  CANONICAL_FEATURES,
+  DATASET_CATALOG,
+  type DatasetId,
+  FEATURE_DISPLAY_LABELS,
+  harmonizeRecordToCanonical,
+} from './datasets.js';
+import {
+  type TrainedModelBundle,
+  type TrainedModelId,
+  computeRealTreeShap,
+  predictBundle,
+  predictCalibratedModel,
+  predictRawModel,
+} from './ml_trainer.js';
+import {
+  type ExperimentReportE1toE6,
+  type FlowReliabilityReport,
+  evaluateFlowExplanationReliability,
+  loadOrTrainBundle,
+  runFullTrainingAndExperiments,
+  saveTrainedArtifacts,
+} from './xai_reliability.js';
 
-export type ModelKey = 'xgboost' | 'random_forest' | 'extra_trees';
+export type ModelKey = 'xgboost' | 'random_forest' | 'extra_trees' | 'decision_tree';
 export type ActiveModelSelection = ModelKey | 'ensemble';
+
+let activeTrainedBundle: TrainedModelBundle | null = null;
 
 export interface TopFeature {
   name: string;
@@ -353,7 +378,54 @@ export const MODEL_CATALOG: Record<ModelKey, ModelMeta> = {
       { name: 'FIN Flag Count', importance: 0.025, percentage: 2.5, bar_width: 11.8 },
     ],
   },
+  decision_tree: {
+    name: 'Decision Tree Classifier',
+    class_name: 'DecisionTreeClassifier',
+    type: 'Interpretable Single CART Baseline (Depth 7)',
+    file: 'xai_nids_v3_bundle.json',
+    accuracy: 0.962,
+    f1_score: 0.961,
+    weight: 0.0,
+    latency_ms: 0.04,
+    description:
+      'Transparent single CART baseline trained on harmonized NetFlow v3 features for IEEE XAI interpretability benchmarking.',
+    features_count: 14,
+    top_features: [
+      { name: 'PKT_LEN_STD', importance: 0.34, percentage: 34.0, bar_width: 100.0 },
+      { name: 'SRC_TO_DST_IAT_MEAN', importance: 0.24, percentage: 24.0, bar_width: 70.6 },
+      { name: 'FLOW_PKTS_PER_SEC', importance: 0.16, percentage: 16.0, bar_width: 47.1 },
+    ],
+  },
 };
+
+export function syncModelCatalogFromTrained(
+  bundle: TrainedModelBundle,
+  experiments: ExperimentReportE1toE6
+) {
+  activeTrainedBundle = bundle;
+  for (const row of experiments.e1_baseline_detection) {
+    if (row.model_id === 'ensemble') continue;
+    const key = row.model_id as ModelKey;
+    const trained = bundle.models[key];
+    if (!trained || !MODEL_CATALOG[key]) continue;
+    const sortedFeats = Object.entries(trained.feature_importances)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 10);
+    const maxImp = sortedFeats[0]?.[1] || 1;
+    MODEL_CATALOG[key].file = 'xai_nids_v3_bundle.json';
+    MODEL_CATALOG[key].accuracy = row.metrics.accuracy;
+    MODEL_CATALOG[key].f1_score = row.metrics.macro_f1;
+    MODEL_CATALOG[key].latency_ms = Math.max(0.02, row.metrics.avg_latency_ms);
+    MODEL_CATALOG[key].features_count = bundle.features.length;
+    MODEL_CATALOG[key].type = trained.family;
+    MODEL_CATALOG[key].top_features = sortedFeats.map(([feat, imp]) => ({
+      name: FEATURE_DISPLAY_LABELS[feat as keyof typeof FEATURE_DISPLAY_LABELS] || feat,
+      importance: Number(imp.toFixed(4)),
+      percentage: Number((imp * 100).toFixed(1)),
+      bar_width: Number(((imp / maxImp) * 100).toFixed(1)),
+    }));
+  }
+}
 
 export function computeEnsembleFeatures(): TopFeature[] {
   const agg = new Map<string, number>();
@@ -387,6 +459,10 @@ export function calibrateProbability(rawProb: number): number {
 }
 
 export function scoreSingleModelRaw(features: Record<string, number>, modelKey: ModelKey): number {
+  if (activeTrainedBundle && activeTrainedBundle.models[modelKey]) {
+    const { vector } = harmonizeRecordToCanonical(features);
+    return Number(predictRawModel(activeTrainedBundle.models[modelKey], vector).toFixed(4));
+  }
   const dur = Number(features['Flow Duration'] ?? 142);
   const fwd = Number(features['Total Fwd Packets'] ?? 12);
   const bwdStd = Number(features['Bwd Packet Length Std'] ?? 0);
@@ -824,6 +900,9 @@ export class AegisEngine {
   public caseBase = new CaseBaseStore();
   public driftMonitor = new DriftMonitor();
   public manifest: ReturnType<typeof buildModelManifest>;
+  public trainedBundle: TrainedModelBundle;
+  public xaiExperiments: ExperimentReportE1toE6;
+  public trustAwareXaiMode = false;
 
   public settings: SiemSettings = {
     webhook_url: '',
@@ -847,10 +926,68 @@ export class AegisEngine {
     this.baseDir = baseDir;
     this.logsDir = path.join(baseDir, 'logs');
     this.ensureLogsDir();
+    const loaded = loadOrTrainBundle(baseDir);
+    this.trainedBundle = loaded.bundle;
+    this.xaiExperiments = loaded.experiments;
+    syncModelCatalogFromTrained(this.trainedBundle, this.xaiExperiments);
     this.manifest = buildModelManifest(baseDir);
     this.loadPersistedState();
     this.seedInitialState();
     this.startBackgroundTelemetry();
+  }
+
+  public retrainPipeline(datasetId: DatasetId, sampleCount = 2400): {
+    bundle: TrainedModelBundle;
+    experiments: ExperimentReportE1toE6;
+    duration_ms: number;
+  } {
+    const t0 = performance.now();
+    const target: DatasetId = datasetId in DATASET_CATALOG ? datasetId : 'bigflow_nids_2026';
+    const trained = runFullTrainingAndExperiments(target, Math.min(4000, Math.max(1200, sampleCount)));
+    saveTrainedArtifacts(this.baseDir, trained.bundle, trained.experiments);
+    this.trainedBundle = trained.bundle;
+    this.xaiExperiments = trained.experiments;
+    syncModelCatalogFromTrained(this.trainedBundle, this.xaiExperiments);
+    this.metricsCache = null;
+    this.manifest = buildModelManifest(this.baseDir);
+    return {
+      bundle: this.trainedBundle,
+      experiments: this.xaiExperiments,
+      duration_ms: Number((performance.now() - t0).toFixed(1)),
+    };
+  }
+
+  public evaluateFlowXai(
+    features: Record<string, unknown>,
+    options: {
+      model_id?: TrainedModelId;
+      trust_aware_mode?: boolean;
+      perturbation_pct?: number;
+    } = {}
+  ): FlowReliabilityReport & {
+    detected_schema: string;
+    canonical_vector: Record<string, number>;
+  } {
+    const { vector, detected_schema } = harmonizeRecordToCanonical(features);
+    const modelId: TrainedModelId =
+      options.model_id && ['decision_tree', 'random_forest', 'xgboost', 'extra_trees', 'ensemble'].includes(options.model_id)
+        ? options.model_id
+        : (this.activeModel as TrainedModelId);
+    const report = evaluateFlowExplanationReliability(this.trainedBundle, vector, modelId, {
+      trustAwareMode: options.trust_aware_mode ?? this.trustAwareXaiMode,
+      perturbationPct: options.perturbation_pct ?? 5,
+      limeSamples: 84,
+      seed: Math.round(vector[0] * 13 + vector[10] * 7) || 4242,
+    });
+    const canonicalMap: Record<string, number> = {};
+    CANONICAL_FEATURES.forEach((f, idx) => {
+      canonicalMap[FEATURE_DISPLAY_LABELS[f]] = vector[idx];
+    });
+    return {
+      ...report,
+      detected_schema,
+      canonical_vector: canonicalMap,
+    };
   }
 
   private ensureLogsDir() {
@@ -945,20 +1082,25 @@ export class AegisEngine {
     // Layer 1: Deterministic Extracted Tree / Suricata Rules
     const l1 = evaluateLayer1Rules(features, { dst_port: Number(flowInfo.dst_port || 80) });
 
-    // Layer 2: Calibrated Supervised Ensemble (XGB + RF + ET)
+    // Layer 2: Real Trained Calibrated Supervised Models (NetFlow v3 Harmonized Pipeline)
+    const { vector: canonicalVec } = harmonizeRecordToCanonical(features);
     let rawSupervised: number;
+    let calibratedProb: number;
     let modelLatency: number;
+
     if (this.activeModel === 'ensemble') {
-      const pXgb = scoreSingleModelRaw(features, 'xgboost');
-      const pRf = scoreSingleModelRaw(features, 'random_forest');
-      const pEt = scoreSingleModelRaw(features, 'extra_trees');
+      const pXgb = predictRawModel(this.trainedBundle.models.xgboost, canonicalVec);
+      const pRf = predictRawModel(this.trainedBundle.models.random_forest, canonicalVec);
+      const pEt = predictRawModel(this.trainedBundle.models.extra_trees, canonicalVec);
       rawSupervised = Number((0.45 * pXgb + 0.30 * pRf + 0.25 * pEt).toFixed(4));
-      modelLatency = 0.48;
+      calibratedProb = predictBundle(this.trainedBundle, canonicalVec, 'ensemble');
+      modelLatency = 0.24;
     } else {
-      rawSupervised = scoreSingleModelRaw(features, this.activeModel);
+      const trainedModel = this.trainedBundle.models[this.activeModel];
+      rawSupervised = Number(predictRawModel(trainedModel, canonicalVec).toFixed(4));
+      calibratedProb = predictCalibratedModel(trainedModel, canonicalVec);
       modelLatency = MODEL_CATALOG[this.activeModel].latency_ms;
     }
-    const calibratedProb = calibrateProbability(rawSupervised);
 
     // Layer 3: Unsupervised Zero-Day Anomaly Detector (GMM-EM + Isolation Forest)
     const anomaly = evaluateUnsupervisedAnomaly(features, calibratedProb);
@@ -994,7 +1136,17 @@ export class AegisEngine {
           : mitre.technique_name.toUpperCase()
       : 'BENIGN';
 
-    const shap = computePerAlertShap(features, isAttack ? fusionScore : 1 - fusionScore);
+    // Real TreeSHAP directly traversing trained decision trees on the harmonized NetFlow v3 vector
+    const realShap = computeRealTreeShap(this.trainedBundle, canonicalVec, this.activeModel as TrainedModelId);
+    const shap = {
+      base_value: realShap.base_value,
+      contributions: realShap.attributions.slice(0, 6).map((a) => ({
+        feature: a.display_name,
+        value: a.value,
+        shap_value: a.weight,
+        direction: a.direction,
+      })),
+    };
     const cbrMatches = this.caseBase.retrieveSimilar(features, 3);
     const elapsed = Math.max(0.12, Number((performance.now() - t0 + modelLatency).toFixed(2)));
     const topHeuristics = shap.contributions.slice(0, 3).map((c) => ({

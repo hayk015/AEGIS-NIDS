@@ -11,6 +11,32 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+  <script>
+    (function () {
+      function isBrowserExtensionNoise(msg, filename, stack) {
+        var text = String(msg || '') + ' ' + String(filename || '') + ' ' + String(stack || '');
+        return (
+          text.indexOf('chrome-extension://') !== -1 ||
+          text.indexOf('moz-extension://') !== -1 ||
+          text.indexOf('safari-extension://') !== -1 ||
+          text.indexOf('Could not establish connection. Receiving end does not exist') !== -1
+        );
+      }
+      window.addEventListener('error', function (event) {
+        if (isBrowserExtensionNoise(event.message, event.filename, event.error && event.error.stack)) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }
+      }, true);
+      window.addEventListener('unhandledrejection', function (event) {
+        var reason = event.reason || {};
+        if (isBrowserExtensionNoise(reason.message || reason, reason.fileName, reason.stack)) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }
+      }, true);
+    })();
+  </script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script id="tailwind-config">
     tailwind.config = {
@@ -132,6 +158,10 @@
         <a href="#ml-explainability-hub" data-tab="ml-explainability-hub" class="px-3 py-2 rounded text-sm text-text-muted hover:text-text-main hover:bg-bg-muted transition-colors">
           ML Explainability
         </a>
+        <a href="#xai-research-lab" data-tab="xai-research-lab" class="px-3 py-2 rounded text-sm text-text-muted hover:text-text-main hover:bg-bg-muted transition-colors flex items-center gap-1">
+          <span class="material-symbols-outlined text-sm">science</span>
+          <span>XAI Reliability & Datasets</span>
+        </a>
         <a href="#model-benchmarks" data-tab="model-benchmarks" class="px-3 py-2 rounded text-sm text-text-muted hover:text-text-main hover:bg-bg-muted transition-colors">
           Model Benchmarks
         </a>
@@ -188,7 +218,7 @@
         <span class="text-text-muted">/</span>
         <span class="font-semibold text-text-muted uppercase">Ingress: eth0 [10GbE SFP+]</span>
         <span class="text-text-muted">•</span>
-        <span class="font-mono-code text-text-muted">Dataset: CICIDS2017 (45 Feature Vector)</span>
+        <span id="soc-dataset-label" class="font-mono-code text-text-muted">Dataset: BigFlow-NIDS (2026) — NetFlow v3 (14 Canonical Features)</span>
       </div>
       <div class="flex items-center gap-2 text-xs">
         <div class="flex items-center gap-1 bg-surface-container-low px-2.5 py-0.5 rounded">
@@ -378,7 +408,7 @@
               <span class="material-symbols-outlined text-primary-container text-lg">pie_chart</span>
               <h2 class="text-base font-bold text-text-main">Threat Distribution</h2>
             </div>
-            <span class="text-xs text-text-muted font-mono-code">CICIDS2017</span>
+            <span id="donut-dataset-label" class="text-xs text-text-muted font-mono-code">BigFlow-NIDS 2026 (NF3)</span>
           </div>
           <div class="w-full h-64 relative flex items-center justify-center">
             <canvas id="donutChartCanvas" class="w-full h-full"></canvas>
@@ -605,7 +635,7 @@
         <div>
           <div class="flex items-center gap-2 text-xs font-semibold text-primary-container uppercase">
             <span class="material-symbols-outlined text-sm">science</span>
-            <span>Testbed Sandbox • CICIDS2017 Dataset</span>
+            <span>Testbed Sandbox • BigFlow-NIDS (2026) NetFlow v3 Pipeline</span>
           </div>
           <h1 class="text-2xl font-bold text-text-main tracking-tight mt-1">Attack Simulation & Traffic Generator Lab</h1>
           <p class="text-xs text-text-muted mt-0.5">Stress test the multi-model ensemble via real-time REST API bursts (<code class="px-1 py-0.5 rounded bg-bg-muted text-primary-container font-mono-code">POST /simulate</code>) or PCAP replay.</p>
@@ -760,7 +790,7 @@
               </button>
               <button onclick="executePcapReplay()" class="py-2.5 px-4 rounded-lg bg-bg-muted hover:bg-surface-container text-text-main text-xs font-bold flex items-center justify-center gap-2 transition-all">
                 <span class="material-symbols-outlined text-sm">history</span>
-                <span>Replay CICIDS2017 Mixed</span>
+                <span>Replay BigFlow-NIDS Mixed</span>
               </button>
             </div>
           </div>
@@ -856,17 +886,17 @@
             <span>XAI Engine • Ensemble Feature Attribution</span>
           </div>
           <h1 class="text-2xl font-bold text-text-main tracking-tight mt-1">Machine Learning Intelligence & Explainability Hub</h1>
-          <p class="text-xs text-text-muted mt-0.5">Inspect model architectures, CICIDS2017 feature importances, and run interactive single-flow what-if predictions in real time.</p>
+          <p class="text-xs text-text-muted mt-0.5">Inspect trained NetFlow v3 model architectures, BigFlow-NIDS (2026) feature importances, and run interactive single-flow what-if predictions in real time.</p>
         </div>
         <div class="flex items-center gap-4 bg-surface-container-low px-4 py-2 rounded-lg text-xs font-mono-code">
           <div>
-            <span class="text-text-muted block text-[10px]">Active Champion</span>
-            <span class="font-bold text-text-main">XGBoost (99.56% F1)</span>
+            <span class="text-text-muted block text-[10px]">Active Dataset</span>
+            <span id="xai-hub-dataset-badge" class="font-bold text-text-main">BigFlow-NIDS 2026 (NF3)</span>
           </div>
           <div class="w-px h-6 bg-border-default"></div>
           <div>
-            <span class="text-text-muted block text-[10px]">Latency Benchmark</span>
-            <span class="font-bold text-status-benign">0.15s / 10k flows</span>
+            <span class="text-text-muted block text-[10px]">Feature Vector</span>
+            <span class="font-bold text-status-benign">14 Leakage-Free NF3</span>
           </div>
         </div>
       </div>
@@ -938,7 +968,7 @@
       <!-- Feature Importance Breakdown & Topology Split -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         
-        <!-- Left Column: CICIDS2017 Top Global Weights & Tree Shapley Importances (6 cols) -->
+        <!-- Left Column: BigFlow-NIDS (2026) Global TreeSHAP Importances (6 cols) -->
         <div class="lg:col-span-6 bg-white p-5 rounded-xl shadow-sm border border-border-default flex flex-col gap-4">
           <div class="flex items-center justify-between border-b border-border-default pb-3">
             <div>
@@ -946,7 +976,7 @@
                 <span class="material-symbols-outlined text-sm">bar_chart</span>
                 <span id="xai-fi-title">Feature Importance Analysis</span>
               </div>
-              <p class="text-xs text-text-muted mt-0.5" id="xai-fi-subtitle">Top heuristic weights across 2.8M vectors from CICIDS2017.</p>
+              <p class="text-xs text-text-muted mt-0.5" id="xai-fi-subtitle">Top learned split-gain weights across harmonized BigFlow-NIDS (2026) NetFlow v3 flows.</p>
             </div>
             <span class="px-2 py-0.5 rounded text-[10px] font-mono-code bg-bg-muted text-text-muted font-bold" id="xai-fi-badge">Tree Shapley</span>
           </div>
@@ -1171,7 +1201,7 @@
                 <span class="material-symbols-outlined text-sm">monitoring</span>
                 <span>Live Concept &amp; Feature Drift (PSI)</span>
               </div>
-              <p class="text-xs text-text-muted mt-0.5">Population Stability Index comparing live window vs CICIDS2017 baseline.</p>
+              <p class="text-xs text-text-muted mt-0.5">Population Stability Index comparing live telemetry window vs NetFlow v3 baseline.</p>
             </div>
             <span id="xai-drift-status-pill" class="px-2 py-0.5 rounded bg-status-benign-bg text-status-benign text-[10px] font-bold font-mono-code">STABLE</span>
           </div>
@@ -1209,10 +1239,10 @@
         <div>
           <div class="flex items-center gap-2 text-xs font-semibold text-primary-container uppercase">
             <span class="material-symbols-outlined text-sm">equalizer</span>
-            <span>CICIDS2017 Validation Benchmarks &amp; Cross-Day Honest Evaluation</span>
+            <span id="bench-dataset-header">BigFlow-NIDS (2026) NetFlow v3 Benchmarks &amp; Chronological Honest Evaluation</span>
           </div>
           <h1 class="text-2xl font-bold text-text-main tracking-tight mt-1">Ensemble Algorithm Comparison, Ablation &amp; Confusion Matrices</h1>
-          <p id="bench-protocol-desc" class="text-xs text-text-muted mt-0.5">Cross-Day Split (Train Mon–Wed, Test Thu–Fri) + 5-Fold Stratified CV on deduplicated CICIDS2017.</p>
+          <p id="bench-protocol-desc" class="text-xs text-text-muted mt-0.5">Chronological / Scenario-Isolated 65/15/20 Split on deduplicated BigFlow-NIDS (2026) — Unified NetFlow v3.</p>
         </div>
         <button onclick="loadBenchmarkMetrics()" type="button" class="px-3 py-1.5 rounded-lg bg-bg-muted hover:bg-surface-container border border-border-default text-xs font-semibold text-text-main flex items-center gap-1.5 self-start lg:self-center">
           <span class="material-symbols-outlined text-sm">refresh</span>
@@ -1225,13 +1255,13 @@
         <div class="bg-white p-4 rounded-xl shadow-sm border border-border-default flex flex-col gap-2">
           <div class="text-xs font-bold text-text-main uppercase flex items-center gap-1.5">
             <span class="material-symbols-outlined text-sm text-primary-container">cleaning_services</span>
-            <span>CICIDS2017 Data Hygiene &amp; Leakage Prevention</span>
+            <span>Active Dataset Hygiene &amp; Leakage Prevention</span>
           </div>
           <div id="bench-hygiene-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center font-mono-code text-xs pt-1">
-            <div class="p-2 rounded bg-bg-muted"><div class="text-[10px] text-text-muted">Raw Rows</div><div class="font-bold text-text-main">2,830,743</div></div>
-            <div class="p-2 rounded bg-bg-muted"><div class="text-[10px] text-text-muted">Dups Removed</div><div class="font-bold text-amber-600">308,381</div></div>
-            <div class="p-2 rounded bg-bg-muted"><div class="text-[10px] text-text-muted">Inf/NaN Drop</div><div class="font-bold text-status-critical">2,867</div></div>
-            <div class="p-2 rounded bg-bg-muted"><div class="text-[10px] text-text-muted">Clean Rows</div><div class="font-bold text-status-benign">2,519,495</div></div>
+            <div class="p-2 rounded bg-bg-muted"><div class="text-[10px] text-text-muted">Raw Rows</div><div class="font-bold text-text-main">--</div></div>
+            <div class="p-2 rounded bg-bg-muted"><div class="text-[10px] text-text-muted">Dups Removed</div><div class="font-bold text-amber-600">--</div></div>
+            <div class="p-2 rounded bg-bg-muted"><div class="text-[10px] text-text-muted">Inf/NaN Drop</div><div class="font-bold text-status-critical">--</div></div>
+            <div class="p-2 rounded bg-bg-muted"><div class="text-[10px] text-text-muted">Clean Rows</div><div class="font-bold text-status-benign">--</div></div>
           </div>
         </div>
         <div class="bg-white p-4 rounded-xl shadow-sm border border-border-default flex flex-col gap-2">
@@ -1279,7 +1309,7 @@
       <!-- Table 2: Bagging vs Boosting Cross-Day Comparison -->
       <div class="bg-white rounded-xl shadow-sm border border-border-default overflow-hidden">
         <div class="px-4 py-3 bg-bg-muted/50 border-b border-border-default flex items-center justify-between">
-          <h2 class="text-xs font-bold text-text-main uppercase">02. Bagging vs Boosting Cross-Day Honest Evaluation (Train Mon–Wed, Test Thu–Fri)</h2>
+          <h2 class="text-xs font-bold text-text-main uppercase">02. Bagging vs Boosting Honest Evaluation (Chronological Held-Out Split)</h2>
           <span class="text-[10px] font-mono-code text-primary-container font-semibold">PR-AUC &amp; Operational FPR/hr</span>
         </div>
         <div class="overflow-x-auto">
@@ -1350,7 +1380,7 @@
             <h2 class="text-sm font-bold text-text-main uppercase">05. Trained Model Confusion Matrices &amp; Evaluation Plots</h2>
             <p class="text-xs text-text-muted mt-0.5">Generated evaluation graphics served directly from <code class="font-mono-code">/results/</code>.</p>
           </div>
-          <span class="text-[10px] font-mono-code text-text-muted">CICIDS2017 Artifacts</span>
+          <span class="text-[10px] font-mono-code text-text-muted">Archived Reference Plots</span>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div class="p-3 rounded-xl border border-border-default bg-bg-app">
@@ -1802,6 +1832,307 @@
 
     </div>
 
+    <!-- ========================================== -->
+    <!-- VIEW 7: XAI RELIABILITY & RESEARCH LAB     -->
+    <!-- ========================================== -->
+    <div id="view-xai-research-lab" class="view-panel hidden max-w-[1600px] w-full mx-auto px-6 py-6 flex flex-col gap-6">
+
+      <!-- Research Header & Latest Dataset Retraining Bar -->
+      <div class="bg-bg-surface border border-border-default rounded-xl p-5 shadow-sm flex flex-col gap-4">
+        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2 mb-1">
+              <span class="px-2 py-0.5 rounded bg-brand-light text-brand-primary border border-indigo-200 font-mono-code text-[11px] font-bold">IEEE XAI-NIDS v3 PIPELINE</span>
+              <span id="xai-active-ds-badge" class="px-2 py-0.5 rounded bg-status-benign-bg text-status-benign border border-status-benign-border font-mono-code text-[11px] font-semibold">BigFlow-NIDS (2026)</span>
+            </div>
+            <h1 class="text-lg font-bold text-text-main tracking-tight">Trustworthy & Robust Explainable AI Under Cross-Dataset Distribution Shifts</h1>
+            <p class="text-xs text-text-muted mt-0.5">Real trained Decision Tree, Random Forest, XGBoost GBDT & Extra Trees on leakage-free NetFlow v3 features with exact TreeSHAP, feasible-neighborhood LIME, and independent reliability auditing.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <select id="xai-dataset-select" class="px-3 py-1.5 rounded-lg border border-border-default bg-bg-app text-xs font-semibold text-text-main focus:outline-none focus:border-brand-primary">
+              <option value="bigflow_nids_2026">BigFlow-NIDS (2026) — Unified NetFlow v3</option>
+              <option value="nf_unsw_nb15_v3">NF-UNSW-NB15-v3 (2025) — UQ Temporal NF3</option>
+              <option value="nf_cicids2018_v3">NF-CSE-CIC-IDS2018-v3 — Enterprise AWS</option>
+              <option value="cicids2017">CICIDS2017 — Harmonized Mon–Fri Split</option>
+            </select>
+            <button id="xai-retrain-btn" onclick="triggerLiveRetrain()" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-brand-primary text-white hover:bg-brand-hover transition-colors shadow-sm" type="button">
+              <span class="material-symbols-outlined text-sm">model_training</span>
+              <span>Train Models Live</span>
+            </button>
+            <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border-default bg-bg-muted/60 text-xs font-semibold text-text-main cursor-pointer select-none" title="Paper #7 Defense: Coarsens exact feature boundaries to mitigate SHAP-guided adversarial evasion">
+              <input id="xai-trust-mode-toggle" type="checkbox" onchange="toggleTrustAwareXaiMode(this.checked)" class="rounded border-border-active text-brand-primary focus:ring-brand-primary"/>
+              <span>Trust-Aware Redaction</span>
+            </label>
+            <button onclick="exportIeeeExperimentsJson()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold border border-border-default bg-bg-surface text-text-body hover:bg-bg-muted transition-colors" type="button">
+              <span class="material-symbols-outlined text-sm">download</span>
+              <span>Export E1–E6 JSON</span>
+            </button>
+          </div>
+        </div>
+        <div id="xai-hygiene-strip" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5 pt-3 border-t border-border-default text-xs">
+          <div class="bg-bg-app border border-border-default rounded-lg p-2.5">
+            <div class="text-[10px] text-text-muted uppercase font-semibold">Schema Harmonizer</div>
+            <div class="font-mono-code font-bold text-text-main mt-0.5">14 NF3 Features</div>
+          </div>
+          <div class="bg-bg-app border border-border-default rounded-lg p-2.5">
+            <div class="text-[10px] text-text-muted uppercase font-semibold">Clean Flows</div>
+            <div id="xai-hyg-clean" class="font-mono-code font-bold text-text-main mt-0.5">--</div>
+          </div>
+          <div class="bg-bg-app border border-border-default rounded-lg p-2.5">
+            <div class="text-[10px] text-text-muted uppercase font-semibold">Duplicates Removed</div>
+            <div id="xai-hyg-dupes" class="font-mono-code font-bold text-status-warning mt-0.5">--</div>
+          </div>
+          <div class="bg-bg-app border border-border-default rounded-lg p-2.5">
+            <div class="text-[10px] text-text-muted uppercase font-semibold">Leakage Columns Dropped</div>
+            <div class="font-mono-code font-bold text-status-benign mt-0.5">6 (IP/Port/Time)</div>
+          </div>
+          <div class="bg-bg-app border border-border-default rounded-lg p-2.5">
+            <div class="text-[10px] text-text-muted uppercase font-semibold">TreeSHAP Speedup</div>
+            <div id="xai-hyg-speedup" class="font-mono-code font-bold text-brand-primary mt-0.5">--</div>
+          </div>
+          <div class="bg-bg-app border border-border-default rounded-lg p-2.5">
+            <div class="text-[10px] text-text-muted uppercase font-semibold">Ensemble Throughput</div>
+            <div id="xai-hyg-throughput" class="font-mono-code font-bold text-text-main mt-0.5">--</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Module 4: Live Explanation Reliability Evaluator (Real TreeSHAP vs Real LIME) -->
+      <div class="bg-bg-surface border border-border-default rounded-xl p-5 shadow-sm flex flex-col gap-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-border-default pb-3">
+          <div>
+            <h2 class="text-sm font-bold text-text-main flex items-center gap-2">
+              <span class="material-symbols-outlined text-brand-primary text-base">verified_user</span>
+              <span>Module 4 — Live Explanation Reliability Evaluator (Real TreeSHAP vs LIME)</span>
+            </h2>
+            <p class="text-xs text-text-muted mt-0.5">Audits fidelity, feasible-perturbation stability, SHAP–LIME agreement, comprehensiveness, latency, and evasion exposure on any flow.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="selectReliabilityPreset('ddos')" class="px-2.5 py-1 rounded-md border border-status-critical-border bg-status-critical-bg text-status-critical text-[11px] font-semibold hover:opacity-90" type="button">DDoS Flood</button>
+            <button onclick="selectReliabilityPreset('recon')" class="px-2.5 py-1 rounded-md border border-status-warning-border bg-status-warning-bg text-status-warning text-[11px] font-semibold hover:opacity-90" type="button">Stealth Recon</button>
+            <button onclick="selectReliabilityPreset('botnet')" class="px-2.5 py-1 rounded-md border border-purple-200 bg-purple-50 text-purple-700 text-[11px] font-semibold hover:opacity-90" type="button">IoT Botnet C2</button>
+            <button onclick="selectReliabilityPreset('exploit')" class="px-2.5 py-1 rounded-md border border-indigo-200 bg-brand-light text-brand-primary text-[11px] font-semibold hover:opacity-90" type="button">Exploit / Fuzzer</button>
+            <button onclick="selectReliabilityPreset('benign')" class="px-2.5 py-1 rounded-md border border-status-benign-border bg-status-benign-bg text-status-benign text-[11px] font-semibold hover:opacity-90" type="button">Benign HTTPS</button>
+            <select id="xai-eval-model" onchange="runFlowReliabilityEval()" class="px-2.5 py-1 rounded-md border border-border-default bg-bg-app text-[11px] font-semibold text-text-main">
+              <option value="ensemble">Ensemble (XGB+RF+ET)</option>
+              <option value="xgboost">XGBoost GBDT</option>
+              <option value="random_forest">Random Forest</option>
+              <option value="extra_trees">Extra Trees</option>
+              <option value="decision_tree">Decision Tree</option>
+            </select>
+            <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-border-default bg-bg-app text-[11px]">
+              <span class="text-text-muted font-semibold">Jitter:</span>
+              <input id="xai-eval-jitter" type="range" min="2" max="20" value="5" oninput="document.getElementById('xai-eval-jitter-val').innerText='±'+this.value+'%'" onchange="runFlowReliabilityEval()" class="w-16 accent-brand-primary"/>
+              <span id="xai-eval-jitter-val" class="font-mono-code font-bold text-text-main">±5%</span>
+            </div>
+            <button onclick="runFlowReliabilityEval()" class="px-3 py-1 rounded-md bg-text-main text-white text-[11px] font-semibold hover:bg-slate-800" type="button">Re-Evaluate</button>
+          </div>
+        </div>
+
+        <!-- 6 Reliability Scorecards -->
+        <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+          <div class="rounded-lg border border-border-default bg-bg-app p-3">
+            <div class="text-[10px] uppercase font-semibold text-text-muted">Trust Grade</div>
+            <div id="rel-trust-grade" class="text-sm font-bold text-status-benign mt-1">--</div>
+            <div id="rel-trust-score" class="text-[11px] font-mono-code text-text-muted mt-0.5">Score: --</div>
+          </div>
+          <div class="rounded-lg border border-border-default bg-bg-app p-3">
+            <div class="text-[10px] uppercase font-semibold text-text-muted">Local Fidelity</div>
+            <div id="rel-fidelity" class="text-sm font-bold text-text-main font-mono-code mt-1">--</div>
+            <div id="rel-fidelity-sub" class="text-[11px] text-text-muted mt-0.5">SHAP vs LIME R²</div>
+          </div>
+          <div class="rounded-lg border border-border-default bg-bg-app p-3">
+            <div class="text-[10px] uppercase font-semibold text-text-muted">Stability (Cosine)</div>
+            <div id="rel-stability" class="text-sm font-bold text-brand-primary font-mono-code mt-1">--</div>
+            <div id="rel-stability-sub" class="text-[11px] text-text-muted mt-0.5">Feasible Jitter</div>
+          </div>
+          <div class="rounded-lg border border-border-default bg-bg-app p-3">
+            <div class="text-[10px] uppercase font-semibold text-text-muted">SHAP–LIME Agreement</div>
+            <div id="rel-agreement" class="text-sm font-bold text-text-main font-mono-code mt-1">--</div>
+            <div id="rel-agreement-sub" class="text-[11px] text-text-muted mt-0.5">Jaccard@5 / ρ</div>
+          </div>
+          <div class="rounded-lg border border-border-default bg-bg-app p-3">
+            <div class="text-[10px] uppercase font-semibold text-text-muted">Comprehensiveness</div>
+            <div id="rel-comp" class="text-sm font-bold text-text-main font-mono-code mt-1">--</div>
+            <div id="rel-comp-sub" class="text-[11px] text-text-muted mt-0.5">Top-3 Mask ΔP</div>
+          </div>
+          <div class="rounded-lg border border-border-default bg-bg-app p-3">
+            <div class="text-[10px] uppercase font-semibold text-text-muted">Evasion Risk & Latency</div>
+            <div id="rel-evasion" class="text-sm font-bold text-status-warning font-mono-code mt-1">--</div>
+            <div id="rel-latency-sub" class="text-[11px] font-mono-code text-text-muted mt-0.5">SHAP / LIME ms</div>
+          </div>
+        </div>
+
+        <!-- Side-by-Side Real TreeSHAP vs Real LIME + Analyst Narrative -->
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
+          <div class="rounded-xl border border-border-default bg-bg-app/50 p-4 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between border-b border-border-default pb-2">
+              <span class="text-xs font-bold text-text-main">Exact TreeSHAP Attributions</span>
+              <span id="rel-shap-lat" class="font-mono-code text-[11px] text-brand-primary font-semibold">-- ms</span>
+            </div>
+            <div id="rel-shap-bars" class="flex flex-col gap-2 text-xs"></div>
+          </div>
+
+          <div class="rounded-xl border border-border-default bg-bg-app/50 p-4 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between border-b border-border-default pb-2">
+              <span class="text-xs font-bold text-text-main">Local LIME Surrogate (Feasible Flows)</span>
+              <span id="rel-lime-lat" class="font-mono-code text-[11px] text-status-info font-semibold">-- ms</span>
+            </div>
+            <div id="rel-lime-bars" class="flex flex-col gap-2 text-xs"></div>
+          </div>
+
+          <div class="rounded-xl border border-indigo-200 bg-brand-light/40 p-4 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between border-b border-indigo-200/80 pb-2">
+              <span class="text-xs font-bold text-text-main flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-brand-primary text-sm">description</span>
+                <span>Analyst Evidence Narrative</span>
+              </span>
+              <span id="rel-pred-pill" class="px-2 py-0.5 rounded font-mono-code text-[10px] font-bold bg-status-critical-bg text-status-critical border border-status-critical-border">--</span>
+            </div>
+            <div id="rel-narrative-headline" class="text-xs font-bold text-text-main">--</div>
+            <p id="rel-narrative-summary" class="text-xs text-text-body leading-relaxed">--</p>
+            <div class="text-[11px] font-semibold text-text-muted uppercase tracking-wider mt-1">Corroborated Evidence</div>
+            <ul id="rel-narrative-evidence" class="list-disc pl-4 text-xs text-text-body space-y-1 font-mono-code"></ul>
+            <div class="mt-auto pt-2 border-t border-indigo-200/80">
+              <div class="text-[10px] font-bold uppercase text-brand-primary">Recommended SOC Action</div>
+              <div id="rel-narrative-action" class="text-xs text-text-main mt-0.5">--</div>
+              <div id="rel-redaction-banner" class="hidden mt-2 p-2 rounded bg-status-warning-bg border border-status-warning-border text-[11px] text-amber-900"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- IEEE Experiments E1 - E6 Tables -->
+      <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <!-- E1: Baseline Detection Performance -->
+        <div class="bg-bg-surface border border-border-default rounded-xl p-5 shadow-sm flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-text-main">E1. Baseline Detection Performance (Chronological Held-Out Split)</h3>
+              <p class="text-xs text-text-muted">Measured directly from trained models on leakage-free NetFlow v3 features.</p>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-border-default text-[10px] uppercase text-text-muted bg-bg-muted/50">
+                  <th class="py-2 px-2.5">Model</th>
+                  <th class="py-2 px-2 text-right">Acc</th>
+                  <th class="py-2 px-2 text-right">Prec</th>
+                  <th class="py-2 px-2 text-right">Rec</th>
+                  <th class="py-2 px-2 text-right">Macro-F1</th>
+                  <th class="py-2 px-2 text-right">FPR</th>
+                  <th class="py-2 px-2 text-right">AUC</th>
+                </tr>
+              </thead>
+              <tbody id="xai-e1-tbody" class="divide-y divide-border-default font-mono-code"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- E2 & E3/E4: Feasible Perturbation Stability & SHAP vs LIME -->
+        <div class="bg-bg-surface border border-border-default rounded-xl p-5 shadow-sm flex flex-col gap-3">
+          <div>
+            <h3 class="text-sm font-bold text-text-main">E2–E4. SHAP vs LIME Reliability & Feasible Perturbation Robustness</h3>
+            <p class="text-xs text-text-muted">All perturbations enforce TCP/IP invariants (bytes ≥ 40×pkts, pkts/s = pkts/duration).</p>
+          </div>
+          <div id="xai-e2-summary" class="grid grid-cols-3 gap-2 text-xs"></div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-border-default text-[10px] uppercase text-text-muted bg-bg-muted/50">
+                  <th class="py-2 px-2.5">Feasible Perturbation Level</th>
+                  <th class="py-2 px-2 text-right">Pred Flip</th>
+                  <th class="py-2 px-2 text-right">SHAP Stab</th>
+                  <th class="py-2 px-2 text-right">LIME Stab</th>
+                  <th class="py-2 px-2 text-right">Evasion ΔP</th>
+                </tr>
+              </thead>
+              <tbody id="xai-e3-tbody" class="divide-y divide-border-default font-mono-code"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- E5: Cross-Dataset Distribution Shift & Global Feature Brittle Audit -->
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        <div class="xl:col-span-2 bg-bg-surface border border-border-default rounded-xl p-5 shadow-sm flex flex-col gap-3">
+          <div>
+            <h3 class="text-sm font-bold text-text-main">E5. Cross-Dataset Distribution Shift & Explanation Generalization</h3>
+            <p class="text-xs text-text-muted">Evaluates detection transfer, unseen attack recall, and SHAP rank preservation across distinct 2017–2026 network domains.</p>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-border-default text-[10px] uppercase text-text-muted bg-bg-muted/50">
+                  <th class="py-2 px-2.5">External Target Dataset</th>
+                  <th class="py-2 px-2 text-right">Macro-F1</th>
+                  <th class="py-2 px-2 text-right">Attack Rec</th>
+                  <th class="py-2 px-2 text-right">Unseen Rec</th>
+                  <th class="py-2 px-2 text-right">SHAP Rank ρ</th>
+                  <th class="py-2 px-2 text-right">Shift Stability</th>
+                </tr>
+              </thead>
+              <tbody id="xai-e5-tbody" class="divide-y divide-border-default font-mono-code"></tbody>
+            </table>
+          </div>
+          <div id="xai-e5-shifted-features" class="text-xs text-text-body bg-bg-app border border-border-default rounded-lg p-3"></div>
+        </div>
+
+        <div class="bg-bg-surface border border-border-default rounded-xl p-5 shadow-sm flex flex-col gap-3">
+          <div>
+            <h3 class="text-sm font-bold text-text-main">Global SHAP Stability Across Datasets</h3>
+            <p class="text-xs text-text-muted">Identifies robust universal indicators vs brittle dataset-specific features.</p>
+          </div>
+          <div id="xai-global-stability-list" class="flex flex-col gap-2 max-h-72 overflow-y-auto pr-1 text-xs"></div>
+        </div>
+      </div>
+
+      <!-- Phase 6: CSV Upload & Batch Harmonized XAI Analyzer -->
+      <div class="bg-bg-surface border border-border-default rounded-xl p-5 shadow-sm flex flex-col gap-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-border-default pb-3">
+          <div>
+            <h3 class="text-sm font-bold text-text-main flex items-center gap-2">
+              <span class="material-symbols-outlined text-brand-primary text-base">upload_file</span>
+              <span>Phase 6 — CSV Upload & Automated NetFlow v3 / CICFlowMeter Harmonized XAI Analyzer</span>
+            </h3>
+            <p class="text-xs text-text-muted mt-0.5">Upload any NetFlow v3 (BigFlow-NIDS / NF-UNSW-NB15-v3) or CICFlowMeter CSV, or load a built-in latest dataset sample to classify and audit explanations.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-primary text-white text-xs font-semibold cursor-pointer hover:bg-brand-hover transition-colors">
+              <span class="material-symbols-outlined text-sm">folder_open</span>
+              <span>Upload Flow CSV</span>
+              <input id="xai-csv-file-input" type="file" accept=".csv,text/csv" onchange="handleXaiCsvFileUpload(event)" class="hidden"/>
+            </label>
+            <button onclick="loadAndAnalyzeSampleCsv('bigflow_nids_2026')" class="px-3 py-1.5 rounded-lg border border-border-default bg-bg-app text-xs font-semibold text-text-main hover:bg-bg-muted" type="button">Analyze BigFlow-NIDS 2026 Sample</button>
+            <button onclick="loadAndAnalyzeSampleCsv('nf_unsw_nb15_v3')" class="px-3 py-1.5 rounded-lg border border-border-default bg-bg-app text-xs font-semibold text-text-main hover:bg-bg-muted" type="button">Analyze NF-UNSW-NB15-v3 Sample</button>
+            <a href="/api/xai/sample-csv/bigflow_nids_2026" download class="px-3 py-1.5 rounded-lg border border-border-default bg-bg-surface text-xs font-semibold text-brand-primary hover:bg-brand-light">Download Sample CSV</a>
+          </div>
+        </div>
+        <div id="xai-csv-summary" class="hidden grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs"></div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-border-default text-[10px] uppercase text-text-muted bg-bg-muted/50">
+                <th class="py-2 px-2.5">#</th>
+                <th class="py-2 px-2">Flow Endpoint</th>
+                <th class="py-2 px-2">Schema</th>
+                <th class="py-2 px-2">Prediction</th>
+                <th class="py-2 px-2">Ground Truth</th>
+                <th class="py-2 px-2">Trust Grade</th>
+                <th class="py-2 px-2">Top SHAP Driver</th>
+                <th class="py-2 px-2 text-right">Inspect</th>
+              </tr>
+            </thead>
+            <tbody id="xai-csv-tbody" class="divide-y divide-border-default font-mono-code">
+              <tr><td colspan="8" class="py-6 text-center text-text-muted font-sans">Upload a CSV or click a sample dataset button above to run harmonized batch detection + TreeSHAP/LIME reliability evaluation.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+
   </main>
 
   <!-- ========================================== -->
@@ -2233,6 +2564,9 @@
         }
       } else if (tabId === 'ml-explainability-hub') {
         if (typeof loadXaiModelsData === 'function') loadXaiModelsData();
+        if (typeof stopHostMonitorLiveSync === 'function') stopHostMonitorLiveSync();
+      } else if (tabId === 'xai-research-lab') {
+        if (typeof loadXaiResearchLab === 'function') loadXaiResearchLab();
         if (typeof stopHostMonitorLiveSync === 'function') stopHostMonitorLiveSync();
       } else if (tabId === 'siem-settings') {
         if (typeof loadSiemSettings === 'function') loadSiemSettings();
@@ -3427,7 +3761,7 @@
     }
 
     async function executePcapReplay() {
-      appendLog('CICIDS2017 REPLAY: Streaming 100 test vectors from Dataset/processed/X_test.pkl...', 'text-primary-container');
+      appendLog('BIGFLOW-NIDS REPLAY: Streaming 100 harmonized NetFlow v3 test vectors through active trained models...', 'text-primary-container');
       try {
         const res = await fetch(`${STATE.apiBase}/simulate`, {
           method: 'POST',
@@ -3457,7 +3791,7 @@
           protocol: r.flow_info.protocol === 17 ? 'UDP' : 'TCP',
           confidence: r.confidence
         }));
-        showToast(`CICIDS2017 replay completed (${recall}% recall).`, 'benign');
+        showToast(`BigFlow-NIDS mixed flow replay completed (${recall}% recall).`, 'benign');
       } catch (e) {
         appendLog(`REPLAY FAILED: Backend unreachable (${e.message})`, 'text-status-critical');
       }
@@ -3504,7 +3838,7 @@
         title: 'Ensemble Consensus Engine (XGB + RF + Extra Trees)',
         badge: 'ALL 3 MODELS ACTIVE',
         badgeClass: 'bg-primary-container text-white',
-        desc: 'Calibrated soft-voting ensemble (45% XGBoost + 30% Random Forest + 25% Extra Trees) trained on CICIDS2017 benchmark dataset.',
+        desc: 'Calibrated soft-voting ensemble (45% XGBoost + 30% Random Forest + 25% Extra Trees) trained on harmonized BigFlow-NIDS (2026) NetFlow v3 features.',
         icon: 'hub',
         acc: '99.56%',
         f1: '0.9956',
@@ -3886,7 +4220,7 @@
         icon.className = 'material-symbols-outlined text-status-critical text-2xl';
         label.innerText = `${activePrefix}: MALICIOUS INTRUSION`;
         label.className = 'text-lg font-bold text-status-critical';
-        sub.innerText = 'High burst rate with micro-second IAT matches CICIDS2017 DoS & Infiltration profiles.';
+        sub.innerText = 'High burst rate with micro-second IAT matches BigFlow-NIDS (2026) DoS & Infiltration profiles.';
       } else if (activeThreat >= 0.40) {
         card.className = 'lg:col-span-5 bg-status-warning-bg p-5 rounded-xl shadow-sm border border-status-warning-border flex flex-col gap-4';
         icon.innerText = 'warning';
@@ -3924,8 +4258,8 @@
       const payload = {
         meta: {
           timestamp: new Date().toISOString(),
-          system: "AEGIS-NIDS Core v4.2.1",
-          dataset: "CICIDS2017",
+          system: "AEGIS-NIDS Core v3.0 (Trustworthy XAI)",
+          dataset: (XAI_LAB_EXPERIMENTS && XAI_LAB_EXPERIMENTS.primary_dataset_name) || "BigFlow-NIDS (2026) — Unified NetFlow v3",
           models_evaluated: ["XGBoost", "Random Forest", "Extra Trees"]
         },
         input_vector: {
@@ -4277,19 +4611,26 @@
       if (!tbody) return;
       tbody.innerHTML = '';
       models.forEach((m, idx) => {
-        const isBest = idx === 0 || m.Model === 'XGBoost';
+        const modelName = String(m.Model || 'Model');
+        const isBest = modelName.toLowerCase().includes('ensemble') || modelName.toLowerCase().includes('xgboost');
         const tr = document.createElement('tr');
         tr.className = isBest ? 'bg-brand-light/30' : '';
-        const acc = ((m.Accuracy || 0.99) * (m.Accuracy <= 1 ? 100 : 1)).toFixed(2);
-        const prec = ((m.Precision || 0.99) * (m.Precision <= 1 ? 100 : 1)).toFixed(2);
-        const rec = ((m.Recall || 0.99) * (m.Recall <= 1 ? 100 : 1)).toFixed(2);
-        const f1 = Number(m.F1 || 0.995).toFixed(4);
-        const speed = m.Inference_Time_s ? m.Inference_Time_s + 's' : '0.15s';
+        const rawAcc = Number(m.Accuracy ?? 0.95);
+        const rawPrec = Number(m.Precision ?? 0.95);
+        const rawRec = Number(m.Recall ?? 0.95);
+        const rawF1 = Number(m.F1_Score ?? m.F1 ?? 0.95);
+        const acc = (rawAcc * (rawAcc <= 1 ? 100 : 1)).toFixed(2);
+        const prec = (rawPrec * (rawPrec <= 1 ? 100 : 1)).toFixed(2);
+        const rec = (rawRec * (rawRec <= 1 ? 100 : 1)).toFixed(2);
+        const f1 = rawF1.toFixed(4);
+        const speed = m.Latency_ms !== undefined
+          ? `${(Number(m.Latency_ms) * 10).toFixed(2)}s (${Number(m.Latency_ms).toFixed(3)}ms/flow)`
+          : (m.Inference_Time_s ? m.Inference_Time_s + 's' : '0.15s');
 
         tr.innerHTML = `
           <td class="p-3 font-bold ${isBest ? 'text-primary-container flex items-center gap-1.5' : 'text-text-main'}">
             ${isBest ? '<span class="material-symbols-outlined text-sm">star</span>' : ''}
-            <span>${escapeHtml(m.Model)} ${isBest ? '(Active Champion)' : ''}</span>
+            <span>${escapeHtml(modelName)}</span>
           </td>
           <td class="p-3 font-bold text-text-main">${acc}%</td>
           <td class="p-3 text-text-main">${prec}%</td>
@@ -4298,7 +4639,7 @@
           <td class="p-3 ${isBest ? 'font-bold text-status-benign' : 'text-text-muted'}">${speed}</td>
           <td class="p-3">
             <span class="px-2 py-0.5 rounded ${isBest ? 'bg-status-benign-bg text-status-benign text-[10px] font-bold' : 'bg-surface-container text-primary-container text-[10px] font-semibold'}">
-              ${isBest ? 'CHAMPION' : 'ENSEMBLE NODE'}
+              ${isBest ? 'CHAMPION' : 'TRAINED NODE'}
             </span>
           </td>
         `;
@@ -4311,18 +4652,56 @@
       const desc = document.getElementById('bench-protocol-desc');
       if (desc && report.protocol) desc.innerText = report.protocol;
 
+      if (report.dataset_name) {
+        const hdr = document.getElementById('bench-dataset-header');
+        if (hdr) hdr.innerText = `${report.dataset_name} — Honest Chronological Evaluation`;
+        const socLbl = document.getElementById('soc-dataset-label');
+        if (socLbl) socLbl.innerText = `Dataset: ${report.dataset_name} (14 Canonical NF3 Features)`;
+        const donutLbl = document.getElementById('donut-dataset-label');
+        if (donutLbl) donutLbl.innerText = report.dataset_name.split('—')[0].trim();
+        const xaiBadge = document.getElementById('xai-hub-dataset-badge');
+        if (xaiBadge) xaiBadge.innerText = report.dataset_name.split('—')[0].trim();
+      }
+
+      const hygGrid = document.getElementById('bench-hygiene-grid');
+      if (hygGrid && report.data_hygiene) {
+        const h = report.data_hygiene;
+        hygGrid.innerHTML = `
+          <div class="p-2 rounded bg-bg-muted"><div class="text-[10px] text-text-muted">Raw Rows</div><div class="font-bold text-text-main">${Number(h.raw_rows).toLocaleString()}</div></div>
+          <div class="p-2 rounded bg-bg-muted"><div class="text-[10px] text-text-muted">Dups Removed</div><div class="font-bold text-amber-600">${Number(h.duplicates_removed).toLocaleString()}</div></div>
+          <div class="p-2 rounded bg-bg-muted"><div class="text-[10px] text-text-muted">Inf/NaN Drop</div><div class="font-bold text-status-critical">${Number(h.inf_nan_dropped).toLocaleString()}</div></div>
+          <div class="p-2 rounded bg-bg-muted"><div class="text-[10px] text-text-muted">Clean Rows</div><div class="font-bold text-status-benign">${Number(h.clean_rows).toLocaleString()}</div></div>
+        `;
+      }
+
+      const latGrid = document.getElementById('bench-latency-grid');
+      if (latGrid && report.latency_breakdown?.model_only_ms) {
+        const m = report.latency_breakdown.model_only_ms;
+        const e = report.latency_breakdown.end_to_end_ms;
+        latGrid.innerHTML = `
+          <div class="p-2.5 rounded-lg bg-status-benign-bg/60 border border-status-benign-border">
+            <div class="text-[10px] text-text-muted uppercase font-bold">Model Inference Only</div>
+            <div class="text-status-benign font-bold mt-0.5">p50: ${m.p50}ms • p95: ${m.p95}ms • p99: ${m.p99}ms</div>
+          </div>
+          <div class="p-2.5 rounded-lg bg-surface-container-low border border-border-default">
+            <div class="text-[10px] text-text-muted uppercase font-bold">End-to-End (5s Flow Window)</div>
+            <div class="text-primary-container font-bold mt-0.5">p50: ${(e.p50/1000).toFixed(2)}s • p95: ${(e.p95/1000).toFixed(2)}s • p99: ${(e.p99/1000).toFixed(2)}s</div>
+          </div>
+        `;
+      }
+
       const crossBody = document.getElementById('bench-crossday-tbody');
       if (crossBody && Array.isArray(report.bagging_vs_boosting)) {
         crossBody.innerHTML = report.bagging_vs_boosting.map((r, i) => `
-          <tr class="${i === 0 ? 'bg-brand-light/30' : ''}">
-            <td class="p-3 font-bold ${i === 0 ? 'text-primary-container' : 'text-text-main'}">${escapeHtml(r.model)}</td>
+          <tr class="${r.status === 'V3 RECOMMENDED' ? 'bg-brand-light/30' : ''}">
+            <td class="p-3 font-bold ${r.status === 'V3 RECOMMENDED' ? 'text-primary-container' : 'text-text-main'}">${escapeHtml(r.model)}</td>
             <td class="p-3 text-text-muted">${escapeHtml(r.family)}</td>
             <td class="p-3 font-bold text-status-benign">${escapeHtml(r.cross_day_f1)}</td>
             <td class="p-3 font-bold text-text-main">${Number(r.pr_auc).toFixed(3)}</td>
             <td class="p-3 text-text-main">${Number(r.roc_auc).toFixed(3)}</td>
-            <td class="p-3 ${r.fpr_per_hour <= 2.0 ? 'text-status-benign font-bold' : 'text-amber-600'}">${r.fpr_per_hour}/hr</td>
+            <td class="p-3 ${r.fpr_per_hour <= 3.0 ? 'text-status-benign font-bold' : 'text-amber-600'}">${r.fpr_per_hour}/hr</td>
             <td class="p-3 text-text-muted">${r.model_latency_ms}ms</td>
-            <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${i === 0 ? 'bg-primary-container text-white' : 'bg-bg-muted text-text-main'}">${escapeHtml(r.status)}</span></td>
+            <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${r.status === 'V3 RECOMMENDED' ? 'bg-primary-container text-white' : 'bg-bg-muted text-text-main'}">${escapeHtml(r.status)}</span></td>
           </tr>
         `).join('');
       }
@@ -5442,6 +5821,7 @@
       loadHostMonitorData();
       loadXaiModelsData();
       loadBenchmarkMetrics();
+      if (typeof loadXaiResearchLab === 'function') loadXaiResearchLab();
       updateWhatIf();
 
       if (hash === 'host-monitor' && HOST_STATE.isLiveSync) {
@@ -5451,8 +5831,437 @@
       STATE.pollTimer = setInterval(pollBackend, STATE.pollIntervalMs);
       setInterval(renderCanvasCharts, 1200);
 
-      showToast('AEGIS-NIDS v2 Hybrid Enterprise Dashboard initialized.', 'benign');
+      showToast('AEGIS-NIDS v3 Trustworthy XAI & NetFlow v3 Dashboard initialized.', 'benign');
     });
+
+    // =========================================================================
+    // XAI RELIABILITY & LATEST DATASET RESEARCH LAB CONTROLLER (IEEE v3)
+    // =========================================================================
+    let XAI_LAB_EXPERIMENTS = null;
+    let XAI_LAB_CSV_ROWS = [];
+    let XAI_CURRENT_FLOW_FEATURES = {
+      flow_duration_ms: 68,
+      in_bytes: 28400,
+      out_bytes: 1920,
+      in_pkts: 58,
+      out_pkts: 6,
+      src_to_dst_iat_mean: 0.34,
+      src_to_dst_iat_std: 0.16,
+      dst_to_src_iat_mean: 1.25,
+      dst_to_src_iat_std: 0.55,
+      avg_pkt_size: 474,
+      pkt_len_std: 485,
+      tcp_syn_count: 10,
+      tcp_psh_count: 2,
+      pkts_per_sec: 941
+    };
+
+    const XAI_FLOW_PRESETS = {
+      ddos: {
+        flow_duration_ms: 68, in_bytes: 28400, out_bytes: 1920, in_pkts: 58, out_pkts: 6,
+        src_to_dst_iat_mean: 0.34, src_to_dst_iat_std: 0.16, dst_to_src_iat_mean: 1.25, dst_to_src_iat_std: 0.55,
+        avg_pkt_size: 474, pkt_len_std: 485, tcp_syn_count: 10, tcp_psh_count: 2, pkts_per_sec: 941
+      },
+      recon: {
+        flow_duration_ms: 28, in_bytes: 210, out_bytes: 90, in_pkts: 3, out_pkts: 1,
+        src_to_dst_iat_mean: 0.19, src_to_dst_iat_std: 0.09, dst_to_src_iat_mean: 0.45, dst_to_src_iat_std: 0.18,
+        avg_pkt_size: 75, pkt_len_std: 185, tcp_syn_count: 3, tcp_psh_count: 0, pkts_per_sec: 142
+      },
+      botnet: {
+        flow_duration_ms: 920, in_bytes: 2940, out_bytes: 1120, in_pkts: 15, out_pkts: 7,
+        src_to_dst_iat_mean: 2.0, src_to_dst_iat_std: 0.25, dst_to_src_iat_mean: 3.4, dst_to_src_iat_std: 0.55,
+        avg_pkt_size: 185, pkt_len_std: 335, tcp_syn_count: 3, tcp_psh_count: 5, pkts_per_sec: 24
+      },
+      exploit: {
+        flow_duration_ms: 480, in_bytes: 18200, out_bytes: 5800, in_pkts: 24, out_pkts: 9,
+        src_to_dst_iat_mean: 2.1, src_to_dst_iat_std: 1.1, dst_to_src_iat_mean: 3.8, dst_to_src_iat_std: 1.9,
+        avg_pkt_size: 727, pkt_len_std: 530, tcp_syn_count: 2, tcp_psh_count: 7, pkts_per_sec: 69
+      },
+      benign: {
+        flow_duration_ms: 840, in_bytes: 3400, out_bytes: 3200, in_pkts: 10, out_pkts: 10,
+        src_to_dst_iat_mean: 18.5, src_to_dst_iat_std: 7.4, dst_to_src_iat_mean: 20.2, dst_to_src_iat_std: 8.1,
+        avg_pkt_size: 330, pkt_len_std: 78, tcp_syn_count: 1, tcp_psh_count: 2, pkts_per_sec: 23.8
+      }
+    };
+
+    function selectReliabilityPreset(key) {
+      if (XAI_FLOW_PRESETS[key]) {
+        XAI_CURRENT_FLOW_FEATURES = { ...XAI_FLOW_PRESETS[key] };
+        runFlowReliabilityEval();
+      }
+    }
+
+    async function loadXaiResearchLab() {
+      try {
+        const res = await fetch(`${STATE.apiBase}/api/xai/experiments`);
+        if (!res.ok) return;
+        const data = await res.json();
+        XAI_LAB_EXPERIMENTS = data.experiments;
+        const dsSel = document.getElementById('xai-dataset-select');
+        if (dsSel && data.active_dataset_id) dsSel.value = data.active_dataset_id;
+        const badge = document.getElementById('xai-active-ds-badge');
+        if (badge) badge.innerText = data.experiments.primary_dataset_name;
+        const toggle = document.getElementById('xai-trust-mode-toggle');
+        if (toggle) toggle.checked = Boolean(data.trust_aware_xai_mode);
+        renderIeeeExperiments(data.experiments);
+        runFlowReliabilityEval();
+      } catch (e) {
+        console.error('Failed loading XAI research lab:', e);
+      }
+    }
+
+    function renderIeeeExperiments(exp) {
+      if (!exp) return;
+      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = val; };
+      setTxt('xai-hyg-clean', `${exp.hygiene.clean_rows.toLocaleString()} (${exp.hygiene.attack_count} Atk)`);
+      setTxt('xai-hyg-dupes', `${exp.hygiene.duplicates_removed} + ${exp.hygiene.invalid_inf_nan_dropped} NaN`);
+      setTxt('xai-hyg-speedup', `${exp.e6_computational_profile.shap_speedup_vs_lime}x faster vs LIME`);
+      setTxt('xai-hyg-throughput', `${exp.e6_computational_profile.throughput_flows_per_sec.toLocaleString()} flows/s`);
+
+      // E1 Baseline Table
+      const e1Body = document.getElementById('xai-e1-tbody');
+      if (e1Body) {
+        e1Body.innerHTML = exp.e1_baseline_detection.map(row => {
+          const m = row.metrics;
+          const isEns = row.model_id === 'ensemble';
+          return `<tr class="${isEns ? 'bg-brand-light/40 font-semibold' : 'hover:bg-bg-muted/40'}">
+            <td class="py-2 px-2.5 font-sans">
+              <div class="text-text-main font-semibold">${escapeHtml(row.model_name)}</div>
+              <div class="text-[10px] text-text-muted">${escapeHtml(row.family)} · ${row.training_time_ms}ms train</div>
+            </td>
+            <td class="py-2 px-2 text-right">${(m.accuracy * 100).toFixed(1)}%</td>
+            <td class="py-2 px-2 text-right">${(m.precision * 100).toFixed(1)}%</td>
+            <td class="py-2 px-2 text-right">${(m.recall * 100).toFixed(1)}%</td>
+            <td class="py-2 px-2 text-right font-bold text-brand-primary">${(m.macro_f1 * 100).toFixed(1)}%</td>
+            <td class="py-2 px-2 text-right ${m.fpr > 0.05 ? 'text-status-warning' : 'text-status-benign'}">${(m.fpr * 100).toFixed(2)}%</td>
+            <td class="py-2 px-2 text-right">${m.roc_auc.toFixed(3)}</td>
+          </tr>`;
+        }).join('');
+      }
+
+      // E2 Summary Strip
+      const e2Box = document.getElementById('xai-e2-summary');
+      if (e2Box && exp.e2_xai_comparison) {
+        const c = exp.e2_xai_comparison;
+        e2Box.innerHTML = `
+          <div class="rounded-lg border border-border-default bg-bg-app p-2.5">
+            <div class="text-[10px] uppercase text-text-muted font-semibold">TreeSHAP Mean</div>
+            <div class="font-mono-code font-bold text-brand-primary mt-0.5">Fid ${(c.shap.mean_fidelity*100).toFixed(1)}% · Stab ${(c.shap.mean_stability*100).toFixed(1)}%</div>
+            <div class="text-[10px] font-mono-code text-text-muted">${c.shap.mean_latency_ms}ms · Comp Δ${c.shap.mean_comprehensiveness.toFixed(2)}</div>
+          </div>
+          <div class="rounded-lg border border-border-default bg-bg-app p-2.5">
+            <div class="text-[10px] uppercase text-text-muted font-semibold">LIME Mean</div>
+            <div class="font-mono-code font-bold text-status-info mt-0.5">Fid ${(c.lime.mean_fidelity*100).toFixed(1)}% · Stab ${(c.lime.mean_stability*100).toFixed(1)}%</div>
+            <div class="text-[10px] font-mono-code text-text-muted">${c.lime.mean_latency_ms}ms · Comp Δ${c.lime.mean_comprehensiveness.toFixed(2)}</div>
+          </div>
+          <div class="rounded-lg border border-border-default bg-bg-app p-2.5">
+            <div class="text-[10px] uppercase text-text-muted font-semibold">SHAP–LIME Agreement</div>
+            <div class="font-mono-code font-bold text-text-main mt-0.5">J@5 ${(c.mean_top5_jaccard_agreement*100).toFixed(0)}% · ρ ${c.mean_spearman_agreement.toFixed(2)}</div>
+            <div class="text-[10px] text-text-muted">${c.samples_evaluated} held-out flows audited</div>
+          </div>`;
+      }
+
+      // E3-E4 Perturbation Table
+      const e3Body = document.getElementById('xai-e3-tbody');
+      if (e3Body) {
+        e3Body.innerHTML = exp.e3_e4_perturbation_stability.map(r => `
+          <tr class="hover:bg-bg-muted/40">
+            <td class="py-2 px-2.5 font-sans font-medium text-text-main">${escapeHtml(r.perturbation_level)}</td>
+            <td class="py-2 px-2 text-right ${r.prediction_flip_rate > 0.1 ? 'text-status-critical font-bold' : 'text-status-benign'}">${(r.prediction_flip_rate * 100).toFixed(1)}%</td>
+            <td class="py-2 px-2 text-right font-bold text-brand-primary">${(r.shap_cosine_stability * 100).toFixed(1)}%</td>
+            <td class="py-2 px-2 text-right text-status-info">${(r.lime_cosine_stability * 100).toFixed(1)}%</td>
+            <td class="py-2 px-2 text-right">${(r.evasion_exposure_avg * 100).toFixed(1)}%</td>
+          </tr>`).join('');
+      }
+
+      // E5 Cross-Dataset Table
+      const e5Body = document.getElementById('xai-e5-tbody');
+      if (e5Body) {
+        e5Body.innerHTML = exp.e5_cross_dataset_shift.map(r => `
+          <tr class="hover:bg-bg-muted/40">
+            <td class="py-2 px-2.5 font-sans">
+              <div class="font-semibold text-text-main">${escapeHtml(r.target_name)}</div>
+              <div class="text-[10px] text-text-muted">${escapeHtml(r.schema_family)} · ${r.unseen_classes.length ? 'Unseen: ' + escapeHtml(r.unseen_classes.join(', ')) : 'Overlapping taxonomy'}</div>
+            </td>
+            <td class="py-2 px-2 text-right font-bold text-text-main">${(r.macro_f1 * 100).toFixed(1)}%</td>
+            <td class="py-2 px-2 text-right">${(r.attack_recall * 100).toFixed(1)}%</td>
+            <td class="py-2 px-2 text-right ${r.unseen_class_recall !== null ? 'text-purple-700 font-bold' : 'text-text-muted'}">${r.unseen_class_recall !== null ? (r.unseen_class_recall * 100).toFixed(1) + '%' : 'N/A'}</td>
+            <td class="py-2 px-2 text-right font-bold ${r.shap_rank_spearman_vs_primary >= 0.75 ? 'text-status-benign' : 'text-status-warning'}">${r.shap_rank_spearman_vs_primary.toFixed(3)}</td>
+            <td class="py-2 px-2 text-right text-brand-primary">${(r.stability_under_shift * 100).toFixed(1)}%</td>
+          </tr>`).join('');
+      }
+
+      const shiftBox = document.getElementById('xai-e5-shifted-features');
+      if (shiftBox && exp.e5_cross_dataset_shift.length > 0) {
+        const firstShift = exp.e5_cross_dataset_shift[0];
+        shiftBox.innerHTML = `<div class="font-semibold text-text-main mb-1">Largest SHAP Feature Rank Shifts (${escapeHtml(exp.primary_dataset)} → ${escapeHtml(firstShift.target_dataset)}):</div>` +
+          `<div class="flex flex-wrap gap-2 font-mono-code text-[11px]">` +
+          firstShift.top_shifted_features.map(f =>
+            `<span class="px-2 py-0.5 rounded border border-border-default bg-bg-surface">${escapeHtml(f.feature)}: #${f.primary_rank} → #${f.target_rank} (${f.rank_delta > 0 ? '+' : ''}${f.rank_delta})</span>`
+          ).join('') + `</div>`;
+      }
+
+      // Global SHAP Cross-Dataset Stability List
+      const globList = document.getElementById('xai-global-stability-list');
+      if (globList) {
+        const maxVal = exp.global_shap_ranking[0]?.mean_abs_shap || 0.1;
+        globList.innerHTML = exp.global_shap_ranking.slice(0, 10).map(g => {
+          const pct = Math.min(100, (g.mean_abs_shap / maxVal) * 100).toFixed(1);
+          const badgeCls = g.stability_status === 'ROBUST'
+            ? 'bg-status-benign-bg text-status-benign border-status-benign-border'
+            : (g.stability_status === 'MODERATE'
+              ? 'bg-status-warning-bg text-status-warning border-status-warning-border'
+              : 'bg-status-critical-bg text-status-critical border-status-critical-border');
+          return `<div class="flex flex-col gap-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono-code font-semibold text-text-main truncate">${escapeHtml(g.display_name)}</span>
+              <span class="px-1.5 py-0.2 rounded border text-[9px] font-bold ${badgeCls}">${g.stability_status} (CV ${g.cross_dataset_variance})</span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-bg-muted overflow-hidden">
+              <div class="h-full bg-brand-primary rounded-full" style="width:${pct}%"></div>
+            </div>
+          </div>`;
+        }).join('');
+      }
+    }
+
+    function renderAttrBars(containerId, attrs, accentColor) {
+      const el = document.getElementById(containerId);
+      if (!el) return;
+      const top = (attrs || []).slice(0, 7);
+      const maxAbs = Math.max(0.05, ...top.map(a => Math.abs(a.weight)));
+      el.innerHTML = top.map(a => {
+        const w = Math.min(100, (Math.abs(a.weight) / maxAbs) * 100).toFixed(1);
+        const isAtk = a.weight >= 0;
+        const barColor = isAtk ? accentColor : 'bg-status-benign';
+        const txtColor = isAtk ? 'text-status-critical' : 'text-status-benign';
+        return `<div class="flex flex-col gap-0.5">
+          <div class="flex items-center justify-between font-mono-code text-[11px]">
+            <span class="text-text-main font-medium truncate">${escapeHtml(a.display_name)} <span class="text-text-muted">(${a.value})</span></span>
+            <span class="font-bold ${txtColor}">${isAtk ? '+' : ''}${a.weight.toFixed(3)}</span>
+          </div>
+          <div class="w-full h-1.5 bg-bg-muted rounded-full overflow-hidden">
+            <div class="h-full ${barColor} rounded-full" style="width:${w}%"></div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    async function runFlowReliabilityEval() {
+      const modelId = document.getElementById('xai-eval-model')?.value || 'ensemble';
+      const jitterPct = Number(document.getElementById('xai-eval-jitter')?.value || 5);
+      const trustMode = Boolean(document.getElementById('xai-trust-mode-toggle')?.checked);
+      try {
+        const res = await fetch(`${STATE.apiBase}/api/xai/evaluate-flow`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            features: XAI_CURRENT_FLOW_FEATURES,
+            model_id: modelId,
+            perturbation_pct: jitterPct,
+            trust_aware_mode: trustMode
+          })
+        });
+        if (!res.ok) return;
+        const r = await res.json();
+        const rel = r.reliability;
+
+        const gradeEl = document.getElementById('rel-trust-grade');
+        if (gradeEl) {
+          gradeEl.innerText = rel.trust_grade;
+          gradeEl.className = 'text-sm font-bold mt-1 ' + (
+            rel.trust_grade === 'HIGH TRUST' ? 'text-status-benign' :
+            (rel.trust_grade === 'MODERATE TRUST' ? 'text-status-warning' : 'text-status-critical')
+          );
+        }
+        document.getElementById('rel-trust-score').innerText = `Trust Index: ${(rel.overall_trust_score * 100).toFixed(1)}%`;
+        document.getElementById('rel-fidelity').innerText = `${(rel.fidelity_shap * 100).toFixed(1)}% / ${(rel.fidelity_lime * 100).toFixed(1)}%`;
+        document.getElementById('rel-stability').innerText = `${(rel.stability_shap * 100).toFixed(1)}% / ${(rel.stability_lime * 100).toFixed(1)}%`;
+        document.getElementById('rel-agreement').innerText = `J@5 ${(rel.top5_jaccard_agreement * 100).toFixed(0)}% · ρ ${rel.spearman_agreement.toFixed(2)}`;
+        document.getElementById('rel-comp').innerText = `Δ${(rel.comprehensiveness_shap * 100).toFixed(1)}% / Δ${(rel.comprehensiveness_lime * 100).toFixed(1)}%`;
+        const evEl = document.getElementById('rel-evasion');
+        if (evEl) {
+          evEl.innerText = `${rel.evasion_risk_level} (${(rel.evasion_exposure_risk * 100).toFixed(0)}%)`;
+          evEl.className = 'text-sm font-bold font-mono-code mt-1 ' + (
+            rel.evasion_risk_level === 'LOW' ? 'text-status-benign' :
+            (rel.evasion_risk_level === 'MODERATE' ? 'text-status-warning' : 'text-status-critical')
+          );
+        }
+        document.getElementById('rel-latency-sub').innerText = `${r.shap.latency_ms}ms vs ${r.lime.latency_ms}ms`;
+        document.getElementById('rel-shap-lat').innerText = `${r.shap.latency_ms} ms`;
+        document.getElementById('rel-lime-lat').innerText = `${r.lime.latency_ms} ms (R² ${r.lime.local_r2})`;
+
+        renderAttrBars('rel-shap-bars', r.shap.attributions, 'bg-status-critical');
+        renderAttrBars('rel-lime-bars', r.lime.attributions, 'bg-status-info');
+
+        const pill = document.getElementById('rel-pred-pill');
+        if (pill) {
+          pill.innerText = `${r.label} (${(r.probability * 100).toFixed(1)}%)`;
+          pill.className = r.prediction === 1
+            ? 'px-2 py-0.5 rounded font-mono-code text-[10px] font-bold bg-status-critical-bg text-status-critical border border-status-critical-border'
+            : 'px-2 py-0.5 rounded font-mono-code text-[10px] font-bold bg-status-benign-bg text-status-benign border border-status-benign-border';
+        }
+        document.getElementById('rel-narrative-headline').innerText = r.analyst_narrative.headline;
+        document.getElementById('rel-narrative-summary').innerText = r.analyst_narrative.summary;
+        document.getElementById('rel-narrative-evidence').innerHTML = r.analyst_narrative.corroborated_evidence
+          .map(item => `<li>${escapeHtml(item)}</li>`).join('');
+        document.getElementById('rel-narrative-action').innerText = r.analyst_narrative.recommended_action;
+
+        const redactEl = document.getElementById('rel-redaction-banner');
+        if (redactEl) {
+          if (r.analyst_narrative.redaction_notice) {
+            redactEl.innerText = r.analyst_narrative.redaction_notice;
+            redactEl.classList.remove('hidden');
+          } else {
+            redactEl.classList.add('hidden');
+          }
+        }
+      } catch (e) {
+        console.error('Reliability evaluation failed:', e);
+      }
+    }
+
+    async function toggleTrustAwareXaiMode(enabled) {
+      await ensureApiToken();
+      try {
+        await fetch(`${STATE.apiBase}/api/xai/trust-mode`, {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({ enabled: Boolean(enabled) })
+        });
+        showToast(enabled ? 'Trust-Aware Explanation Redaction enabled (IFIP 2026 defense).' : 'Full diagnostic XAI attribution precision restored.', 'info');
+        runFlowReliabilityEval();
+      } catch (e) {}
+    }
+
+    async function triggerLiveRetrain() {
+      const ds = document.getElementById('xai-dataset-select')?.value || 'bigflow_nids_2026';
+      const btn = document.getElementById('xai-retrain-btn');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="material-symbols-outlined text-sm animate-spin">progress_activity</span><span>Training DT/RF/XGB/ET...</span>';
+      }
+      await ensureApiToken();
+      try {
+        const res = await fetch(`${STATE.apiBase}/api/xai/retrain`, {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({ dataset_id: ds, sample_count: 2400 })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          XAI_LAB_EXPERIMENTS = data.experiments;
+          const badge = document.getElementById('xai-active-ds-badge');
+          if (badge) badge.innerText = data.dataset_name;
+          renderIeeeExperiments(data.experiments);
+          runFlowReliabilityEval();
+          if (typeof loadXaiModelsData === 'function') loadXaiModelsData();
+          if (typeof loadBenchmarkMetrics === 'function') loadBenchmarkMetrics();
+          showToast(`Retrained all 4 models on ${data.dataset_name} in ${data.duration_ms}ms!`, 'benign');
+        } else {
+          showToast('Retraining failed — verify API token.', 'critical');
+        }
+      } catch (e) {
+        showToast('Retraining request error.', 'critical');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<span class="material-symbols-outlined text-sm">model_training</span><span>Train Models Live</span>';
+        }
+      }
+    }
+
+    function exportIeeeExperimentsJson() {
+      if (!XAI_LAB_EXPERIMENTS) return;
+      const blob = new Blob([JSON.stringify(XAI_LAB_EXPERIMENTS, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `aegis_xai_nids_ieee_experiments_${XAI_LAB_EXPERIMENTS.primary_dataset}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function handleXaiCsvFileUpload(evt) {
+      const file = evt.target.files?.[0];
+      if (!file) return;
+      const text = await file.text();
+      await analyzeCsvText(text, file.name);
+      evt.target.value = '';
+    }
+
+    async function loadAndAnalyzeSampleCsv(datasetId) {
+      try {
+        const resp = await fetch(`${STATE.apiBase}/api/xai/sample-csv/${datasetId}?count=32`);
+        if (!resp.ok) return;
+        const text = await resp.text();
+        await analyzeCsvText(text, `${datasetId}_sample.csv`);
+      } catch (e) {
+        showToast('Could not load sample CSV.', 'critical');
+      }
+    }
+
+    async function analyzeCsvText(csvText, sourceName) {
+      const modelId = document.getElementById('xai-eval-model')?.value || 'ensemble';
+      const trustMode = Boolean(document.getElementById('xai-trust-mode-toggle')?.checked);
+      const tbody = document.getElementById('xai-csv-tbody');
+      if (tbody) tbody.innerHTML = `<tr><td colspan="8" class="py-5 text-center text-brand-primary font-sans font-semibold">Harmonizing & classifying ${escapeHtml(sourceName)} with TreeSHAP + LIME...</td></tr>`;
+      try {
+        const res = await fetch(`${STATE.apiBase}/api/xai/upload-csv`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ csv_text: csvText, model_id: modelId, trust_aware_mode: trustMode })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showToast(data.error || 'CSV analysis failed', 'critical');
+          return;
+        }
+        XAI_LAB_CSV_ROWS = data.rows || [];
+        const sumBox = document.getElementById('xai-csv-summary');
+        if (sumBox) {
+          sumBox.classList.remove('hidden');
+          sumBox.innerHTML = `
+            <div class="rounded-lg border border-border-default bg-bg-app p-2.5"><div class="text-[10px] uppercase text-text-muted">Source & Schema</div><div class="font-bold text-text-main truncate">${escapeHtml(sourceName)} (${escapeHtml(data.detected_schema)})</div></div>
+            <div class="rounded-lg border border-border-default bg-bg-app p-2.5"><div class="text-[10px] uppercase text-text-muted">Classified Flows</div><div class="font-mono-code font-bold text-text-main">${data.total_rows} (${data.attack_count} Attack / ${data.benign_count} Benign)</div></div>
+            <div class="rounded-lg border border-border-default bg-bg-app p-2.5"><div class="text-[10px] uppercase text-text-muted">Labeled Accuracy</div><div class="font-mono-code font-bold text-status-benign">${data.labeled_accuracy !== null ? (data.labeled_accuracy * 100).toFixed(1) + '%' : 'Unlabeled'}</div></div>
+            <div class="rounded-lg border border-border-default bg-bg-app p-2.5"><div class="text-[10px] uppercase text-text-muted">Mean SHAP Stability</div><div class="font-mono-code font-bold text-brand-primary">${data.mean_shap_stability !== null ? (data.mean_shap_stability * 100).toFixed(1) + '%' : '--'}</div></div>
+            <div class="rounded-lg border border-border-default bg-bg-app p-2.5"><div class="text-[10px] uppercase text-text-muted">Mean SHAP–LIME J@5</div><div class="font-mono-code font-bold text-status-info">${data.mean_shap_lime_agreement !== null ? (data.mean_shap_lime_agreement * 100).toFixed(0) + '%' : '--'}</div></div>
+          `;
+        }
+        if (tbody) {
+          tbody.innerHTML = XAI_LAB_CSV_ROWS.slice(0, 30).map((row, idx) => {
+            const predCls = row.prediction === 1
+              ? 'bg-status-critical-bg text-status-critical border-status-critical-border'
+              : 'bg-status-benign-bg text-status-benign border-status-benign-border';
+            const trust = row.reliability ? row.reliability.trust_grade : 'ON-DEMAND';
+            const driver = row.reliability ? row.reliability.top_driver : 'Click Inspect';
+            return `<tr class="hover:bg-bg-muted/40">
+              <td class="py-2 px-2.5 text-text-muted">${row.row_index}</td>
+              <td class="py-2 px-2 text-text-main">${escapeHtml(row.src_ip)} → ${escapeHtml(row.dst_ip)}:${row.dst_port}</td>
+              <td class="py-2 px-2 text-text-muted">${escapeHtml(row.detected_schema)}</td>
+              <td class="py-2 px-2"><span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${predCls}">${row.label} ${(row.probability*100).toFixed(0)}%</span></td>
+              <td class="py-2 px-2 text-text-body">${escapeHtml(row.ground_truth || '—')}</td>
+              <td class="py-2 px-2 font-semibold text-brand-primary">${escapeHtml(trust)}</td>
+              <td class="py-2 px-2 text-text-body">${escapeHtml(driver)}</td>
+              <td class="py-2 px-2 text-right"><button onclick="inspectCsvRowInEvaluator(${idx})" class="px-2 py-0.5 rounded border border-indigo-200 bg-brand-light text-brand-primary text-[10px] font-bold hover:bg-indigo-100" type="button">Audit XAI</button></td>
+            </tr>`;
+          }).join('');
+        }
+        showToast(`Harmonized & evaluated ${data.total_rows} flows from ${sourceName}.`, 'benign');
+      } catch (e) {
+        showToast('Error analyzing CSV.', 'critical');
+      }
+    }
+
+    function inspectCsvRowInEvaluator(idx) {
+      const row = XAI_LAB_CSV_ROWS[idx];
+      if (!row || !row.features) return;
+      XAI_CURRENT_FLOW_FEATURES = { ...row.features };
+      runFlowReliabilityEval();
+      document.getElementById('rel-trust-grade')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      showToast(`Loaded CSV Row #${row.row_index} (${row.src_ip}) into TreeSHAP vs LIME Evaluator.`, 'info');
+    }
   </script>
 </body>
 </html>

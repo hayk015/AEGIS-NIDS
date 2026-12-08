@@ -1,0 +1,538 @@
+{
+  "generated_at": "2026-12-08T15:08:16.464Z",
+  "paper_title": "Trustworthy and Robust Explainable AI for Network Intrusion Detection Under Cross-Dataset Distribution Shifts",
+  "primary_dataset": "bigflow_nids_2026",
+  "primary_dataset_name": "BigFlow-NIDS (2026) — Unified NetFlow v3",
+  "hygiene": {
+    "raw_rows": 2733,
+    "duplicates_removed": 117,
+    "invalid_inf_nan_dropped": 16,
+    "leakage_columns_dropped": [
+      "IPV4_SRC_ADDR",
+      "IPV4_DST_ADDR",
+      "L4_SRC_PORT",
+      "L4_DST_PORT",
+      "FLOW_START_MILLISECONDS",
+      "FLOW_END_MILLISECONDS"
+    ],
+    "clean_rows": 2600,
+    "benign_count": 1418,
+    "attack_count": 1182,
+    "split_strategy": "Chronological / Scenario-Isolated 65% Train / 15% Calibration Val / 20% Held-Out Test"
+  },
+  "e1_baseline_detection": [
+    {
+      "model_id": "decision_tree",
+      "model_name": "Decision Tree (Interpretable Baseline)",
+      "family": "Single CART Tree (Depth 7)",
+      "training_time_ms": 80.81,
+      "metrics": {
+        "accuracy": 0.9019,
+        "precision": 0.8669,
+        "recall": 0.9344,
+        "macro_f1": 0.9019,
+        "f1_attack": 0.8994,
+        "fpr": 0.1268,
+        "roc_auc": 0.9452,
+        "pr_auc": 0.9222,
+        "avg_latency_ms": 0.0038,
+        "tp": 228,
+        "fp": 35,
+        "tn": 241,
+        "fn": 16
+      }
+    },
+    {
+      "model_id": "random_forest",
+      "model_name": "Random Forest Classifier",
+      "family": "Bagging Ensemble (28 CART Trees)",
+      "training_time_ms": 615.88,
+      "metrics": {
+        "accuracy": 0.9577,
+        "precision": 0.9703,
+        "recall": 0.9385,
+        "macro_f1": 0.9574,
+        "f1_attack": 0.9542,
+        "fpr": 0.0254,
+        "roc_auc": 0.9915,
+        "pr_auc": 0.9914,
+        "avg_latency_ms": 0.0115,
+        "tp": 229,
+        "fp": 7,
+        "tn": 269,
+        "fn": 15
+      }
+    },
+    {
+      "model_id": "xgboost",
+      "model_name": "XGBoost Histogram GBDT",
+      "family": "Gradient Boosted Trees (34 Rounds, L2=1.5)",
+      "training_time_ms": 1231.05,
+      "metrics": {
+        "accuracy": 0.9538,
+        "precision": 0.9508,
+        "recall": 0.9508,
+        "macro_f1": 0.9537,
+        "f1_attack": 0.9508,
+        "fpr": 0.0435,
+        "roc_auc": 0.9931,
+        "pr_auc": 0.9927,
+        "avg_latency_ms": 0.0163,
+        "tp": 232,
+        "fp": 12,
+        "tn": 264,
+        "fn": 12
+      }
+    },
+    {
+      "model_id": "extra_trees",
+      "model_name": "Extra Trees Classifier",
+      "family": "Extremely Randomized Trees (24 Estimators)",
+      "training_time_ms": 128.04,
+      "metrics": {
+        "accuracy": 0.9462,
+        "precision": 0.9576,
+        "recall": 0.9262,
+        "macro_f1": 0.9458,
+        "f1_attack": 0.9417,
+        "fpr": 0.0362,
+        "roc_auc": 0.9902,
+        "pr_auc": 0.9902,
+        "avg_latency_ms": 0.0102,
+        "tp": 226,
+        "fp": 10,
+        "tn": 266,
+        "fn": 18
+      }
+    },
+    {
+      "model_id": "ensemble",
+      "model_name": "Calibrated Soft-Voting Ensemble (XGB+RF+ET)",
+      "family": "Hybrid Fusion (45% XGB / 30% RF / 25% ET)",
+      "training_time_ms": 1974.97,
+      "metrics": {
+        "accuracy": 0.9481,
+        "precision": 0.9502,
+        "recall": 0.9385,
+        "macro_f1": 0.9478,
+        "f1_attack": 0.9443,
+        "fpr": 0.0435,
+        "roc_auc": 0.993,
+        "pr_auc": 0.9927,
+        "avg_latency_ms": 0.0156,
+        "tp": 229,
+        "fp": 12,
+        "tn": 264,
+        "fn": 15
+      }
+    }
+  ],
+  "e1_per_class_recall": [
+    {
+      "attack_class": "DoS",
+      "samples": 38,
+      "decision_tree_recall": 1,
+      "random_forest_recall": 1,
+      "xgboost_recall": 1,
+      "ensemble_recall": 1
+    },
+    {
+      "attack_class": "DDoS",
+      "samples": 49,
+      "decision_tree_recall": 1,
+      "random_forest_recall": 1,
+      "xgboost_recall": 1,
+      "ensemble_recall": 1
+    },
+    {
+      "attack_class": "WebAttack",
+      "samples": 22,
+      "decision_tree_recall": 0.7727,
+      "random_forest_recall": 0.6818,
+      "xgboost_recall": 0.7727,
+      "ensemble_recall": 0.6818
+    },
+    {
+      "attack_class": "Botnet_IoT",
+      "samples": 32,
+      "decision_tree_recall": 0.9375,
+      "random_forest_recall": 0.875,
+      "xgboost_recall": 0.9688,
+      "ensemble_recall": 0.9375
+    },
+    {
+      "attack_class": "BruteForce",
+      "samples": 30,
+      "decision_tree_recall": 0.9,
+      "random_forest_recall": 1,
+      "xgboost_recall": 1,
+      "ensemble_recall": 1
+    },
+    {
+      "attack_class": "Reconnaissance",
+      "samples": 30,
+      "decision_tree_recall": 1,
+      "random_forest_recall": 1,
+      "xgboost_recall": 1,
+      "ensemble_recall": 1
+    },
+    {
+      "attack_class": "Exploits",
+      "samples": 23,
+      "decision_tree_recall": 0.8261,
+      "random_forest_recall": 0.9565,
+      "xgboost_recall": 0.9565,
+      "ensemble_recall": 0.9565
+    },
+    {
+      "attack_class": "Fuzzers",
+      "samples": 20,
+      "decision_tree_recall": 0.9,
+      "random_forest_recall": 0.85,
+      "xgboost_recall": 0.75,
+      "ensemble_recall": 0.75
+    }
+  ],
+  "e2_xai_comparison": {
+    "samples_evaluated": 24,
+    "shap": {
+      "mean_fidelity": 0.9989,
+      "mean_stability": 0.9966,
+      "mean_comprehensiveness": 0.4375,
+      "mean_latency_ms": 0.156
+    },
+    "lime": {
+      "mean_fidelity": 0.653,
+      "mean_stability": 0.6061,
+      "mean_comprehensiveness": 0.2767,
+      "mean_latency_ms": 4.171
+    },
+    "mean_top5_jaccard_agreement": 0.3823,
+    "mean_spearman_agreement": 0.407,
+    "note": "Agreement is reported as an independent structural consistency diagnostic between tree-path attribution (TreeSHAP) and local linear surrogate regression (LIME), not as proof of ground truth."
+  },
+  "e3_e4_perturbation_stability": [
+    {
+      "perturbation_level": "Low Jitter (±2% Timing/Size)",
+      "jitter_pct": 2,
+      "prediction_flip_rate": 0,
+      "shap_cosine_stability": 0.9991,
+      "lime_cosine_stability": 0.7275,
+      "evasion_exposure_avg": 0.0013,
+      "invariants_preserved": true
+    },
+    {
+      "perturbation_level": "Moderate Jitter (±5% Network Noise)",
+      "jitter_pct": 5,
+      "prediction_flip_rate": 0,
+      "shap_cosine_stability": 0.9942,
+      "lime_cosine_stability": 0.7265,
+      "evasion_exposure_avg": 0.0035,
+      "invariants_preserved": true
+    },
+    {
+      "perturbation_level": "Heavy Jitter (±12% Congestion)",
+      "jitter_pct": 12,
+      "prediction_flip_rate": 0,
+      "shap_cosine_stability": 0.9904,
+      "lime_cosine_stability": 0.7307,
+      "evasion_exposure_avg": 0.0118,
+      "invariants_preserved": true
+    },
+    {
+      "perturbation_level": "Adversarial Perturbation (±20% Evasion)",
+      "jitter_pct": 20,
+      "prediction_flip_rate": 0,
+      "shap_cosine_stability": 0.9732,
+      "lime_cosine_stability": 0.7291,
+      "evasion_exposure_avg": 0.0064,
+      "invariants_preserved": true
+    }
+  ],
+  "e5_cross_dataset_shift": [
+    {
+      "target_dataset": "nf_unsw_nb15_v3",
+      "target_name": "NF-UNSW-NB15-v3 (2025) — UQ Temporal NetFlow v3",
+      "schema_family": "NetFlow-v3 (53/55 attrs)",
+      "samples": 900,
+      "macro_f1": 0.9178,
+      "attack_recall": 0.8851,
+      "fpr": 0.053,
+      "roc_auc": 0.9671,
+      "shap_rank_spearman_vs_primary": 0.978,
+      "stability_under_shift": 0.9985,
+      "unseen_classes": [
+        "Backdoor",
+        "Shellcode"
+      ],
+      "unseen_class_recall": 0.8316,
+      "top_shifted_features": [
+        {
+          "feature": "FLOW_DURATION_MS",
+          "primary_rank": 5,
+          "target_rank": 7,
+          "rank_delta": 2,
+          "primary_importance": 0.0706,
+          "target_importance": 0.0653
+        },
+        {
+          "feature": "SRC_TO_DST_IAT_MEAN",
+          "primary_rank": 6,
+          "target_rank": 5,
+          "rank_delta": -1,
+          "primary_importance": 0.0667,
+          "target_importance": 0.0792
+        },
+        {
+          "feature": "SRC_TO_DST_IAT_STD",
+          "primary_rank": 2,
+          "target_rank": 3,
+          "rank_delta": 1,
+          "primary_importance": 0.1105,
+          "target_importance": 0.1219
+        },
+        {
+          "feature": "DST_TO_SRC_IAT_STD",
+          "primary_rank": 7,
+          "target_rank": 6,
+          "rank_delta": -1,
+          "primary_importance": 0.0594,
+          "target_importance": 0.0685
+        },
+        {
+          "feature": "AVG_PKT_SIZE",
+          "primary_rank": 13,
+          "target_rank": 14,
+          "rank_delta": 1,
+          "primary_importance": 0.0127,
+          "target_importance": 0.0127
+        }
+      ]
+    },
+    {
+      "target_dataset": "nf_cicids2018_v3",
+      "target_name": "NF-CSE-CIC-IDS2018-v3 — Enterprise NetFlow v3",
+      "schema_family": "NetFlow-v3 (53/55 attrs)",
+      "samples": 900,
+      "macro_f1": 0.9607,
+      "attack_recall": 0.9747,
+      "fpr": 0.0495,
+      "roc_auc": 0.994,
+      "shap_rank_spearman_vs_primary": 0.8505,
+      "stability_under_shift": 0.9969,
+      "unseen_classes": [
+        "Infiltration"
+      ],
+      "unseen_class_recall": 0.913,
+      "top_shifted_features": [
+        {
+          "feature": "TCP_PSH_COUNT",
+          "primary_rank": 4,
+          "target_rank": 11,
+          "rank_delta": 7,
+          "primary_importance": 0.0763,
+          "target_importance": 0.0209
+        },
+        {
+          "feature": "SRC_TO_DST_IAT_MEAN",
+          "primary_rank": 6,
+          "target_rank": 4,
+          "rank_delta": -2,
+          "primary_importance": 0.0667,
+          "target_importance": 0.0507
+        },
+        {
+          "feature": "DST_TO_SRC_IAT_MEAN",
+          "primary_rank": 10,
+          "target_rank": 8,
+          "rank_delta": -2,
+          "primary_importance": 0.0381,
+          "target_importance": 0.0338
+        },
+        {
+          "feature": "FLOW_PKTS_PER_SEC",
+          "primary_rank": 14,
+          "target_rank": 12,
+          "rank_delta": -2,
+          "primary_importance": 0.0125,
+          "target_importance": 0.011
+        },
+        {
+          "feature": "IN_BYTES",
+          "primary_rank": 12,
+          "target_rank": 13,
+          "rank_delta": 1,
+          "primary_importance": 0.0185,
+          "target_importance": 0.0103
+        }
+      ]
+    },
+    {
+      "target_dataset": "cicids2017",
+      "target_name": "CICIDS2017 (Harmonized Temporal Mon–Fri Split)",
+      "schema_family": "CICFlowMeter (78 attrs)",
+      "samples": 900,
+      "macro_f1": 0.9782,
+      "attack_recall": 0.965,
+      "fpr": 0.0113,
+      "roc_auc": 0.9972,
+      "shap_rank_spearman_vs_primary": 0.9341,
+      "stability_under_shift": 0.9984,
+      "unseen_classes": [
+        "PortScan"
+      ],
+      "unseen_class_recall": 1,
+      "top_shifted_features": [
+        {
+          "feature": "FLOW_DURATION_MS",
+          "primary_rank": 5,
+          "target_rank": 8,
+          "rank_delta": 3,
+          "primary_importance": 0.0706,
+          "target_importance": 0.0465
+        },
+        {
+          "feature": "SRC_TO_DST_IAT_MEAN",
+          "primary_rank": 6,
+          "target_rank": 4,
+          "rank_delta": -2,
+          "primary_importance": 0.0667,
+          "target_importance": 0.0699
+        },
+        {
+          "feature": "DST_TO_SRC_IAT_STD",
+          "primary_rank": 7,
+          "target_rank": 5,
+          "rank_delta": -2,
+          "primary_importance": 0.0594,
+          "target_importance": 0.0694
+        },
+        {
+          "feature": "TCP_PSH_COUNT",
+          "primary_rank": 4,
+          "target_rank": 6,
+          "rank_delta": 2,
+          "primary_importance": 0.0763,
+          "target_importance": 0.0663
+        },
+        {
+          "feature": "FLOW_PKTS_PER_SEC",
+          "primary_rank": 14,
+          "target_rank": 12,
+          "rank_delta": -2,
+          "primary_importance": 0.0125,
+          "target_importance": 0.0187
+        }
+      ]
+    }
+  ],
+  "e6_computational_profile": {
+    "primary_model": "Calibrated Soft-Voting Ensemble (XGB+RF+ET)",
+    "predict_latency_ms": 0.0156,
+    "throughput_flows_per_sec": 64103,
+    "treeshap_latency_ms": 0.156,
+    "lime_latency_ms": 4.171,
+    "shap_speedup_vs_lime": 26.7,
+    "memory_rss_mb": 122.5
+  },
+  "global_shap_ranking": [
+    {
+      "feature": "tcp_syn_count",
+      "display_name": "TCP_SYN_COUNT",
+      "mean_abs_shap": 0.2074,
+      "cross_dataset_variance": 0.133,
+      "stability_status": "ROBUST"
+    },
+    {
+      "feature": "pkt_len_std",
+      "display_name": "PKT_LEN_STD",
+      "mean_abs_shap": 0.1214,
+      "cross_dataset_variance": 0.399,
+      "stability_status": "BRITTLE_SHIFT"
+    },
+    {
+      "feature": "src_to_dst_iat_std",
+      "display_name": "SRC_TO_DST_IAT_STD",
+      "mean_abs_shap": 0.1106,
+      "cross_dataset_variance": 0.091,
+      "stability_status": "ROBUST"
+    },
+    {
+      "feature": "tcp_psh_count",
+      "display_name": "TCP_PSH_COUNT",
+      "mean_abs_shap": 0.0676,
+      "cross_dataset_variance": 0.455,
+      "stability_status": "BRITTLE_SHIFT"
+    },
+    {
+      "feature": "src_to_dst_iat_mean",
+      "display_name": "SRC_TO_DST_IAT_MEAN",
+      "mean_abs_shap": 0.0666,
+      "cross_dataset_variance": 0.154,
+      "stability_status": "ROBUST"
+    },
+    {
+      "feature": "dst_to_src_iat_std",
+      "display_name": "DST_TO_SRC_IAT_STD",
+      "mean_abs_shap": 0.0601,
+      "cross_dataset_variance": 0.175,
+      "stability_status": "ROBUST"
+    },
+    {
+      "feature": "flow_duration_ms",
+      "display_name": "FLOW_DURATION_MS",
+      "mean_abs_shap": 0.0572,
+      "cross_dataset_variance": 0.19,
+      "stability_status": "MODERATE"
+    },
+    {
+      "feature": "out_bytes",
+      "display_name": "OUT_BYTES",
+      "mean_abs_shap": 0.0478,
+      "cross_dataset_variance": 0.092,
+      "stability_status": "ROBUST"
+    },
+    {
+      "feature": "dst_to_src_iat_mean",
+      "display_name": "DST_TO_SRC_IAT_MEAN",
+      "mean_abs_shap": 0.0403,
+      "cross_dataset_variance": 0.115,
+      "stability_status": "ROBUST"
+    },
+    {
+      "feature": "out_pkts",
+      "display_name": "OUT_PKTS",
+      "mean_abs_shap": 0.0375,
+      "cross_dataset_variance": 0.225,
+      "stability_status": "MODERATE"
+    },
+    {
+      "feature": "in_pkts",
+      "display_name": "IN_PKTS",
+      "mean_abs_shap": 0.0286,
+      "cross_dataset_variance": 0.246,
+      "stability_status": "MODERATE"
+    },
+    {
+      "feature": "in_bytes",
+      "display_name": "IN_BYTES",
+      "mean_abs_shap": 0.0161,
+      "cross_dataset_variance": 0.268,
+      "stability_status": "MODERATE"
+    },
+    {
+      "feature": "pkts_per_sec",
+      "display_name": "FLOW_PKTS_PER_SEC",
+      "mean_abs_shap": 0.0139,
+      "cross_dataset_variance": 0.207,
+      "stability_status": "MODERATE"
+    },
+    {
+      "feature": "avg_pkt_size",
+      "display_name": "AVG_PKT_SIZE",
+      "mean_abs_shap": 0.0105,
+      "cross_dataset_variance": 0.333,
+      "stability_status": "MODERATE"
+    }
+  ]
+}

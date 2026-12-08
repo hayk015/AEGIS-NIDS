@@ -7,6 +7,8 @@
   "scripts": {
     "dev": "tsx server.ts",
     "start": "tsx server.ts",
+    "train": "tsx scripts/train_xai_nids.ts",
+    "test": "tsx scripts/verify_e2e.ts",
     "build": "tsc --noEmit",
     "lint": "tsc --noEmit"
   },
