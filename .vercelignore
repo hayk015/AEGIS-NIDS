@@ -1,0 +1,14 @@
+Dataset/
+dataset/
+docs/
+models/*.pkl
+models/best_model.txt
+*.parquet
+*.docx
+logs/
+__pycache__/
+.pytest_cache/
+.git/
+.env
+.env.*
+!.env.example

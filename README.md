@@ -4,18 +4,18 @@ AEGIS-NIDS v3 is a full-stack **Node.js 22 + TypeScript + Express** Network Intr
 
 ## Architecture Overview
 
-- **Backend Runtime**: Node.js 22 (`server.ts`, port `3000`) with Express, built-in `node:sqlite` WAL database (`logs/aegis.sqlite`), sliding-window rate limiting, timing-safe authentication, explicit CORS allowlist, SSRF protection, optional native TLS, and graceful shutdown.
-- **3-Layer Hybrid Detection Pipeline**:
-  - **Layer 1**: Deterministic extracted decision-tree & Suricata-compatible rules (`server/v2_modules.ts`).
-  - **Layer 2**: Calibrated supervised ensemble (Decision Tree, Random Forest, XGBoost Hist-GBDT, Extra Trees) trained on the 14 leakage-free canonical NetFlow v3 features (`server/ml_trainer.ts`).
-  - **Layer 3**: Unsupervised GMM-EM + Isolation Forest zero-day anomaly detector + process-aware risk context + Case-Based Reasoning (CBR) memory + Population Stability Index (PSI) drift monitor.
-- **Real Network Flow Capture (`server/packet_sensor.ts`)**:
+- **Backend Runtime (`backend/`)**: Node.js 22 (`backend/server.ts` + `backend/app.ts`, port `3000`) with Express, modular routes (`backend/routes/`), built-in `node:sqlite` WAL database (`backend/storage/sqlite.ts`), sliding-window rate limiting, timing-safe auth (`backend/core/`), explicit CORS allowlist, SSRF protection, optional native TLS, and graceful shutdown.
+- **ML & XAI Engine (`backend/ml/`)**:
+  - **Layer 1 (`rules.ts`)**: Deterministic extracted decision-tree & Suricata-compatible rules.
+  - **Layer 2 (`trainer.ts`, `catalog.ts`, `datasets.ts`)**: Calibrated supervised ensemble (Decision Tree, Random Forest, XGBoost Hist-GBDT, Extra Trees) trained on the 14 leakage-free canonical NetFlow v3 features.
+  - **Layer 3 (`anomaly.ts`, `explainability.ts`)**: Unsupervised GMM-EM + Isolation Forest zero-day anomaly detector, process-aware risk context, Case-Based Reasoning (CBR) memory, Population Stability Index (PSI) drift monitor, and real TreeSHAP/LIME reliability scoring.
+- **Real Network Flow Capture (`backend/sensor/packet_sensor.ts`)**:
   - Live **Suricata `eve.json`** or **Zeek `conn.log`** tailing via `AEGIS_FLOW_LOG_PATH`.
   - Live packet capture via **`tshark`** (Linux libpcap / Windows Npcap) aggregated into bidirectional 5-tuple flows.
   - Real cross-platform OS socket telemetry (`ss -tunapi` on Linux, `netstat -ano` + `tasklist` on Windows) when raw packet capture is unavailable.
-- **Real OS IPS Enforcement & SIEM Alerting**:
-  - Executes `iptables`/`ip6tables` (Linux) or `netsh advfirewall` (Windows) via `execFileSync` (no shell interpolation) with TTL auto-expiry and rollback audit trail.
-  - Dispatches real JSON webhooks (SSRF-validated, redirects blocked) and RFC 5424 UDP/TCP syslog messages (`server/siem_dispatch.ts`).
+- **Operational Actions & SIEM (`backend/actions/`)**:
+  - Active OS IPS enforcement (`firewall.ts`: `iptables`/`ip6tables` or `netsh advfirewall` via `execFileSync` with TTL auto-expiry and rollback audit trail).
+  - Real JSON webhooks and RFC 5424 UDP/TCP syslog dispatch (`siem.ts`), endpoint forensic probing & PCAP export (`forensics.ts`), and attack/adversarial simulation (`simulation.ts`).
 - **Air-Gapped Offline Dashboard (`frontend/index.html`)**:
   - Bundles local Tailwind CSS (`frontend/assets/aegis.css`) and local inline SVG icons (`frontend/assets/icons.js`) with zero external CDN dependencies.
 
@@ -61,6 +61,15 @@ docker compose up -d --build
 ### Linux systemd + Nginx TLS Reverse Proxy
 - Copy `deploy/aegis-nids.service` to `/etc/systemd/system/aegis-nids.service` and enable with `systemctl enable --now aegis-nids`.
 - Configure TLS termination with `deploy/nginx-tls.conf` (or set `AEGIS_TLS_CERT` and `AEGIS_TLS_KEY` for native Node.js HTTPS).
+
+### Vercel Deployment & Hybrid Host Mode
+- Ready for Vercel via `vercel.json`, `.vercelignore`, and `api/index.ts` (runs in `CLOUD_SERVERLESS` mode for XAI Lab, CSV analysis, simulations, and API endpoints).
+- Set `AEGIS_ADMIN_PASSCODE` in Vercel Environment Variables for persistent remote sign-in across serverless invocations.
+- To monitor/protect a live Windows or Linux host from Vercel, expose your host's port `3000` over HTTPS with `AEGIS_ALLOWED_ORIGINS=https://your-app.vercel.app` and enter its URL under **Settings -> API Base URL -> Connect & Test**.
+
+## Documentation & Learning Guide
+
+- See **[docs/MANUAL_AND_LEARNING_GUIDE.md](docs/MANUAL_AND_LEARNING_GUIDE.md)** for the complete architecture reference, API manual, operations handbook, 10-day study roadmap, and viva/interview Q&A.
 
 ## Configuration Reference
 

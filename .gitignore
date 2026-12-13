@@ -1,6 +1,7 @@
 # Dependencies & Build Outputs
 node_modules/
 dist/
+public/
 .vite/
 
 # Environment Secrets & TLS Certificates
@@ -26,3 +27,9 @@ Thumbs.db
 .idea/
 __pycache__/
 *.pyc
+.pytest_cache/
+
+# Legacy Large Raw Datasets
+/Dataset/
+/dataset/
+*.parquet

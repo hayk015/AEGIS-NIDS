@@ -3,14 +3,18 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
   "description": "AEGIS-NIDS Enterprise Threat Intelligence & ML Ensemble Network Intrusion Detection System",
   "scripts": {
-    "dev": "tsx server.ts",
-    "start": "tsx server.ts",
+    "dev": "tsx backend/server.ts",
+    "start": "tsx backend/server.ts",
     "build:css": "tailwindcss -i frontend/src/input.css -o frontend/assets/aegis.css --minify",
     "train": "tsx scripts/train_xai_nids.ts",
     "test": "tsx scripts/verify_e2e.ts",
     "build": "npm run build:css && tsc --noEmit",
+    "build:vercel": "npm run build && node scripts/build_vercel.mjs",
     "lint": "tsc --noEmit"
   },
   "dependencies": {

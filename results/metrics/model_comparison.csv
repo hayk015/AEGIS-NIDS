@@ -1,6 +1,6 @@
 Model,Accuracy,Precision,Recall,F1_Score,FPR,ROC_AUC,Latency_ms
-Decision Tree (Interpretable Baseline),0.9019,0.8669,0.9344,0.9019,0.1268,0.9452,0.0038
-Random Forest Classifier,0.9577,0.9703,0.9385,0.9574,0.0254,0.9915,0.0115
-XGBoost Histogram GBDT,0.9538,0.9508,0.9508,0.9537,0.0435,0.9931,0.0163
-Extra Trees Classifier,0.9462,0.9576,0.9262,0.9458,0.0362,0.9902,0.0102
-Calibrated Soft-Voting Ensemble (XGB+RF+ET),0.9481,0.9502,0.9385,0.9478,0.0435,0.993,0.0156
+Decision Tree (Interpretable Baseline),0.9019,0.8669,0.9344,0.9019,0.1268,0.9452,0.0058
+Random Forest Classifier,0.9577,0.9703,0.9385,0.9574,0.0254,0.9915,0.0121
+XGBoost Histogram GBDT,0.9538,0.9508,0.9508,0.9537,0.0435,0.9931,0.0081
+Extra Trees Classifier,0.9462,0.9576,0.9262,0.9458,0.0362,0.9902,0.0092
+Calibrated Soft-Voting Ensemble (XGB+RF+ET),0.9481,0.9502,0.9385,0.9478,0.0435,0.993,0.027

@@ -7,15 +7,17 @@ import {
   loadRealDatasetCsv,
   parseCsvLine,
   sanitizeCsvCell,
-} from '../server/datasets.js';
-import { computeRealLime, computeRealTreeShap } from '../server/ml_trainer.js';
-import { formatRfc5424Syslog, parseSyslogTarget } from '../server/siem_dispatch.js';
+} from '../backend/ml/datasets.js';
+import { computeRealLime, computeRealTreeShap } from '../backend/ml/trainer.js';
+import { CaseBaseStore } from '../backend/ml/anomaly.js';
+import { evaluateLayer1Rules } from '../backend/ml/rules.js';
+import { formatRfc5424Syslog, parseSyslogTarget } from '../backend/actions/siem.js';
+import { canonicalFlowKey } from '../backend/core/network.js';
 import {
-  canonicalFlowKey,
   validateSafeProbeTarget,
   validateSafeWebhookUrl,
-} from '../server/v2_modules.js';
-import { loadOrTrainBundle } from '../server/xai_reliability.js';
+} from '../backend/core/security.js';
+import { loadOrTrainBundle } from '../backend/ml/explainability.js';
 
 const BASE = process.env.AEGIS_TEST_URL || 'http://127.0.0.1:3000';
 
@@ -32,12 +34,12 @@ async function test(name: string, fn: () => Promise<void> | void) {
   }
 }
 
-async function fetchJson(pathStr: string, opts: RequestInit = {}, expectedStatus = 200) {
+async function fetchJson<T = any>(pathStr: string, opts: RequestInit = {}, expectedStatus = 200): Promise<T> {
   const res = await fetch(BASE + pathStr, opts);
   const ct = res.headers.get('content-type') || '';
   const body = ct.includes('application/json') ? await res.json() : await res.text();
   assert.equal(res.status, expectedStatus, `${pathStr} expected HTTP ${expectedStatus}, got ${res.status}`);
-  return body;
+  return body as T;
 }
 
 (async () => {
@@ -173,6 +175,30 @@ async function fetchJson(pathStr: string, opts: RequestInit = {}, expectedStatus
     assert.ok(Math.abs(shap.prediction - (shap.base_value + sumPhi)) < 0.03, 'TreeSHAP additivity holds');
     const lime = computeRealLime(bundle, sampleVec, 'ensemble', 64, 777);
     assert.ok(lime.local_r2 >= 0.25 && lime.attributions.length === 14);
+  });
+
+  await test('Layer 1 rules match canonical snake_case keys & CBR IDs stay monotonic past 200', () => {
+    const l1Canonical = evaluateLayer1Rules({ tcp_syn_count: 10, pkts_per_sec: 1500 });
+    assert.equal(l1Canonical.matched, true, 'Layer 1 should match canonical snake_case SYN flood keys');
+    assert.equal(l1Canonical.rules[0].id, 'AEGIS-R001');
+
+    const cbr = new CaseBaseStore();
+    const seen = new Set<string>();
+    for (let i = 0; i < 210; i++) {
+      const added = cbr.addCase({
+        timestamp: new Date().toISOString(),
+        src_ip: '10.0.5.9',
+        dst_port: 80,
+        attack_type: 'DOS',
+        mitre_id: 'T1499',
+        analyst_verdict: 'UNVERIFIED',
+        notes: 'test',
+        vector: [50, 20, 400, 0.2, 5],
+      });
+      assert.equal(seen.has(added.case_id), false, `Duplicate case ID generated: ${added.case_id}`);
+      seen.add(added.case_id);
+    }
+    assert.equal(cbr.cases.length, 200);
   });
 
   console.log('\n=== 2. Live HTTP API, Offline Bundle, SQLite, Real Sensor & Security Tests ===');
@@ -321,6 +347,38 @@ async function fetchJson(pathStr: string, opts: RequestInit = {}, expectedStatus
     });
     assert.equal(sim.simulated_count, 3);
     assert.equal(sim.results.length, 3);
+
+    const simTargeted = await fetchJson('/simulate', {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ count: 2, attack_type: 'dos', target_ip: '10.10.20.30:8443', randomize_ip: false }),
+    });
+    assert.equal(simTargeted.results[0].flow_info.dst_ip, '10.10.20.30');
+    assert.equal(simTargeted.results[0].flow_info.dst_port, 8443);
+    assert.equal(simTargeted.results[0].flow_info.src_ip, '10.0.5.42');
+
+    const adv = await fetchJson('/api/evaluate/adversarial', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ timing_jitter_pct: 25, padding_pct: 20, samples: 12 }),
+    });
+    assert.equal(typeof adv.hybrid_v2.clean_detection_pct, 'number');
+    assert.equal(typeof adv.hybrid_v2.perturbed_detection_pct, 'number');
+    assert.ok(!Number.isNaN(adv.hybrid_v2.clean_detection_pct));
+
+    const prevModel = settings.active_model || 'xgboost';
+    await fetchJson('/api/models/switch', {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ model: 'ensemble' }),
+    });
+    const settingsAfterSwitch = await fetchJson('/api/settings', { headers: { Authorization: `Bearer ${token}` } });
+    assert.equal(settingsAfterSwitch.active_model, 'ensemble');
+    await fetchJson('/api/models/switch', {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ model: prevModel }),
+    });
 
     // 6. Authenticated SSRF attempts on /api/probe & /api/settings/test-webhook return 403
     for (const ssrfIp of ['169.254.169.254', '10.0.0.1', '192.168.1.1', '127.0.0.2', '::ffff:127.0.0.1']) {

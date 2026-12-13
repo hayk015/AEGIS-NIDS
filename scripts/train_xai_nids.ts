@@ -1,7 +1,7 @@
 import path from 'node:path';
-import { DATASET_CATALOG, type DatasetId, writeSampleCsvFiles } from '../server/datasets.js';
-import { buildModelManifest } from '../server/v2_modules.js';
-import { runFullTrainingAndExperiments, saveTrainedArtifacts } from '../server/xai_reliability.js';
+import { DATASET_CATALOG, type DatasetId, writeSampleCsvFiles } from '../backend/ml/datasets.js';
+import { runFullTrainingAndExperiments, saveTrainedArtifacts } from '../backend/ml/explainability.js';
+import { buildModelManifest } from '../backend/ml/manifest.js';
 
 const baseDir = process.cwd();
 const args = process.argv.slice(2);

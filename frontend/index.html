@@ -39,7 +39,7 @@
 <body class="min-h-screen bg-bg-app flex flex-col">
 
   <!-- Inline Admin Unlock / First-Run Passcode Modal (for remote hosts where loopback token is restricted) -->
-  <div id="aegis-auth-modal" class="hidden fixed inset-0 z-[90] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+  <div id="aegis-auth-modal" class="hidden fixed inset-0 z-[120] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-bg-surface border border-border-default rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2.5">
@@ -57,7 +57,7 @@
       </div>
       <div class="space-y-2">
         <label for="aegis-auth-passcode" class="block text-xs font-semibold text-text-body">Admin Passcode (min 8 chars)</label>
-        <input id="aegis-auth-passcode" type="password" autocomplete="current-password" placeholder="Enter operator passcode..." class="w-full px-3 py-2 text-xs rounded-lg border border-border-default bg-bg-app text-text-main focus:outline-none focus:border-brand-primary font-mono-code"/>
+        <input id="aegis-auth-passcode" type="password" autocomplete="current-password" placeholder="Enter operator passcode..." onkeydown="if(event.key==='Enter'){event.preventDefault();submitAdminAuth();}" class="w-full px-3 py-2 text-xs rounded-lg border border-border-default bg-bg-app text-text-main focus:outline-none focus:border-brand-primary font-mono-code"/>
         <p id="aegis-auth-error" class="hidden text-[11px] text-status-critical font-medium"></p>
       </div>
       <div class="flex items-center justify-end gap-2 pt-1">
@@ -159,9 +159,20 @@
           </div>
           <div class="hidden 2xl:flex flex-col text-left">
             <span class="text-xs text-text-main font-semibold leading-tight">SOC Tier 3 Lead</span>
-            <span class="text-[11px] text-text-muted leading-tight">XGBoost Active</span>
+            <span id="header-active-model" class="text-[11px] text-text-muted leading-tight">XGBoost Active</span>
           </div>
         </div>
+
+        <select id="mobile-nav-select" aria-label="Navigate views" onchange="navigate(this.value)" class="lg:hidden px-2 py-1.5 rounded-lg bg-bg-muted border border-border-default text-xs font-semibold text-text-main outline-none">
+          <option value="soc-dashboard">SOC Dashboard</option>
+          <option value="host-monitor">System Windows &amp; Wi-Fi</option>
+          <option value="threat-dossier">Threat Dossier</option>
+          <option value="attack-simulation-lab">Attack Simulation Lab</option>
+          <option value="ml-explainability-hub">ML Explainability</option>
+          <option value="xai-research-lab">XAI Reliability &amp; Datasets</option>
+          <option value="model-benchmarks">Model Benchmarks</option>
+          <option value="siem-settings">SIEM Settings</option>
+        </select>
       </div>
 
     </div>
@@ -976,8 +987,8 @@
             </div>
             <div class="p-2.5 rounded-lg bg-bg-muted border border-border-default flex flex-col items-center justify-center gap-1">
               <span class="material-symbols-outlined text-primary-container text-base">tune</span>
-              <span class="font-bold text-text-main">03. 45 Feats</span>
-              <span class="text-[10px] text-text-muted">Scaler</span>
+              <span class="font-bold text-text-main">03. 14 Feats</span>
+              <span class="text-[10px] text-text-muted">NF3 Scaler</span>
             </div>
           </div>
 
@@ -1032,7 +1043,7 @@
             <div class="p-2 rounded-lg bg-surface-container text-primary-container flex flex-col items-center justify-center gap-0.5">
               <span class="material-symbols-outlined text-sm">how_to_vote</span>
               <span class="font-bold text-[11px]">05. Soft Voter</span>
-              <span class="text-[10px] opacity-80">Threshold &gt; 0.85</span>
+              <span class="text-[10px] opacity-80">Calibrated Cutoff</span>
             </div>
             <div class="p-2 rounded-lg bg-status-critical-bg text-status-critical border border-status-critical-border flex flex-col items-center justify-center gap-0.5">
               <span class="material-symbols-outlined text-sm">crisis_alert</span>
@@ -1147,7 +1158,7 @@
               </div>
               <p class="text-xs text-text-muted mt-0.5">Interpretable IF/THEN tree paths distilled from the ensemble, exportable as Suricata `.rules`.</p>
             </div>
-            <a href="/api/rules/suricata" download="aegis_extracted.rules" class="px-3 py-1.5 rounded-lg bg-primary-container hover:bg-brand-hover text-white text-xs font-bold flex items-center gap-1 shadow-xs transition-colors">
+            <a id="suricata-export-link" href="/api/rules/suricata" download="aegis_extracted.rules" class="px-3 py-1.5 rounded-lg bg-primary-container hover:bg-brand-hover text-white text-xs font-bold flex items-center gap-1 shadow-xs transition-colors">
               <span class="material-symbols-outlined text-sm">download</span>
               <span>Export Suricata .rules</span>
             </a>
@@ -1349,19 +1360,19 @@
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div class="p-3 rounded-xl border border-border-default bg-bg-app">
             <div class="text-xs font-bold text-text-main mb-2">Model Comparison Chart</div>
-            <img src="/results/graphs/model_comparison.png" alt="Model Comparison Chart" class="w-full h-auto rounded-lg border border-border-default bg-white"/>
+            <img data-result-src="/results/graphs/model_comparison.png" src="/results/graphs/model_comparison.png" alt="Model Comparison Chart" class="w-full h-auto rounded-lg border border-border-default bg-white"/>
           </div>
           <div class="p-3 rounded-xl border border-border-default bg-bg-app">
             <div class="text-xs font-bold text-text-main mb-2">XGBoost Confusion Matrix</div>
-            <img src="/results/confusion_matrices/xgboost_cm.png" alt="XGBoost Confusion Matrix" class="w-full h-auto rounded-lg border border-border-default bg-white"/>
+            <img data-result-src="/results/confusion_matrices/xgboost_cm.png" src="/results/confusion_matrices/xgboost_cm.png" alt="XGBoost Confusion Matrix" class="w-full h-auto rounded-lg border border-border-default bg-white"/>
           </div>
           <div class="p-3 rounded-xl border border-border-default bg-bg-app">
             <div class="text-xs font-bold text-text-main mb-2">Random Forest Confusion Matrix</div>
-            <img src="/results/confusion_matrices/random_forest_cm.png" alt="Random Forest Confusion Matrix" class="w-full h-auto rounded-lg border border-border-default bg-white"/>
+            <img data-result-src="/results/confusion_matrices/random_forest_cm.png" src="/results/confusion_matrices/random_forest_cm.png" alt="Random Forest Confusion Matrix" class="w-full h-auto rounded-lg border border-border-default bg-white"/>
           </div>
           <div class="p-3 rounded-xl border border-border-default bg-bg-app">
             <div class="text-xs font-bold text-text-main mb-2">AdaBoost Baseline Confusion Matrix</div>
-            <img src="/results/confusion_matrices/adaboost_cm.png" alt="AdaBoost Confusion Matrix" class="w-full h-auto rounded-lg border border-border-default bg-white"/>
+            <img data-result-src="/results/confusion_matrices/adaboost_cm.png" src="/results/confusion_matrices/adaboost_cm.png" alt="AdaBoost Confusion Matrix" class="w-full h-auto rounded-lg border border-border-default bg-white"/>
           </div>
         </div>
       </div>
@@ -1404,6 +1415,7 @@
                 <option value="500">Aggressive (500ms)</option>
                 <option value="1000" selected>Standard (1000ms)</option>
                 <option value="3000">Relaxed (3000ms)</option>
+                <option value="5000">Serverless (5000ms)</option>
               </select>
             </div>
           </div>
@@ -1411,9 +1423,9 @@
           <div>
             <div class="flex justify-between text-xs font-mono-code mb-1">
               <span class="text-text-muted">Cost-Aware Decision Cutoff:</span>
-              <span id="cfg-conf-threshold-val" class="font-bold text-primary-container">50%</span>
+              <span id="cfg-conf-threshold-val" class="font-bold text-primary-container">55%</span>
             </div>
-            <input type="range" id="cfg-conf-threshold" min="50" max="99" value="50" class="w-full h-1.5 bg-bg-muted rounded-lg appearance-none cursor-pointer accent-primary-container" oninput="document.getElementById('cfg-conf-threshold-val').innerText = this.value + '%'"/>
+            <input type="range" id="cfg-conf-threshold" min="50" max="99" value="55" class="w-full h-1.5 bg-bg-muted rounded-lg appearance-none cursor-pointer accent-primary-container" oninput="document.getElementById('cfg-conf-threshold-val').innerText = this.value + '%'"/>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1442,12 +1454,15 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <div>
-              <label class="block text-xs font-mono-code text-text-muted mb-1">API Base URL</label>
-              <input type="text" id="cfg-api-url" value="" class="w-full px-3 py-2 rounded-lg bg-bg-muted border border-border-default font-mono-code text-xs outline-none"/>
+              <label class="block text-xs font-mono-code text-text-muted mb-1">API Base URL (Local or Remote System)</label>
+              <input type="text" id="cfg-api-url" value="" placeholder="https://your-host.example.com or http://127.0.0.1:3000" class="w-full px-3 py-2 rounded-lg bg-bg-muted border border-border-default font-mono-code text-xs outline-none"/>
             </div>
-            <div class="flex items-end">
-              <button onclick="testBackendHealth()" class="w-full px-4 py-2 rounded-lg bg-bg-muted hover:bg-surface-container border border-border-default text-text-main text-xs font-bold transition-colors">
-                Test Connection Health
+            <div class="flex items-end gap-2">
+              <button onclick="testBackendHealth()" type="button" class="flex-1 px-3 py-2 rounded-lg bg-bg-muted hover:bg-surface-container border border-border-default text-text-main text-xs font-bold transition-colors">
+                Connect &amp; Test
+              </button>
+              <button onclick="resetBackendApiBase()" type="button" class="px-3 py-2 rounded-lg bg-white hover:bg-bg-muted border border-border-default text-text-muted text-xs font-semibold transition-colors" title="Reset API Base URL to current origin">
+                Origin
               </button>
             </div>
           </div>
@@ -2070,7 +2085,7 @@
             </label>
             <button onclick="loadAndAnalyzeSampleCsv('bigflow_nids_2026')" class="px-3 py-1.5 rounded-lg border border-border-default bg-bg-app text-xs font-semibold text-text-main hover:bg-bg-muted" type="button">Analyze BigFlow-NIDS 2026 Sample</button>
             <button onclick="loadAndAnalyzeSampleCsv('nf_unsw_nb15_v3')" class="px-3 py-1.5 rounded-lg border border-border-default bg-bg-app text-xs font-semibold text-text-main hover:bg-bg-muted" type="button">Analyze NF-UNSW-NB15-v3 Sample</button>
-            <a href="/api/xai/sample-csv/bigflow_nids_2026" download class="px-3 py-1.5 rounded-lg border border-border-default bg-bg-surface text-xs font-semibold text-brand-primary hover:bg-brand-light">Download Sample CSV</a>
+            <a id="xai-sample-csv-link" href="/api/xai/sample-csv/bigflow_nids_2026" download class="px-3 py-1.5 rounded-lg border border-border-default bg-bg-surface text-xs font-semibold text-brand-primary hover:bg-brand-light">Download Sample CSV</a>
           </div>
         </div>
         <div id="xai-csv-summary" class="hidden grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs"></div>
@@ -2255,14 +2270,14 @@
             </p>
             <!-- Action buttons grid: HTTP, HTTPS, VirusTotal, AbuseIPDB, View Source -->
             <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-              <a id="modal-btn-view-http" href="#" target="_blank" rel="noopener noreferrer" class="px-2 py-2 rounded-lg bg-white border border-border-default hover:bg-blue-600 hover:text-white transition-all text-xs font-bold flex items-center justify-center gap-1 shadow-sm" title="Open HTTP in browser">
+              <button id="modal-btn-view-http" onclick="openPortProxyPreview('http')" type="button" class="px-2 py-2 rounded-lg bg-white border border-border-default hover:bg-blue-600 hover:text-white transition-all text-xs font-bold flex items-center justify-center gap-1 shadow-sm cursor-pointer" title="Inspect HTTP response via authenticated AEGIS proxy">
                 <span class="material-symbols-outlined text-sm">public</span>
                 <span>View HTTP</span>
-              </a>
-              <a id="modal-btn-view-https" href="#" target="_blank" rel="noopener noreferrer" class="px-2 py-2 rounded-lg bg-white border border-border-default hover:bg-emerald-600 hover:text-white transition-all text-xs font-bold flex items-center justify-center gap-1 shadow-sm" title="Open HTTPS in browser">
+              </button>
+              <button id="modal-btn-view-https" onclick="openPortProxyPreview('https')" type="button" class="px-2 py-2 rounded-lg bg-white border border-border-default hover:bg-emerald-600 hover:text-white transition-all text-xs font-bold flex items-center justify-center gap-1 shadow-sm cursor-pointer" title="Inspect HTTPS response via authenticated AEGIS proxy">
                 <span class="material-symbols-outlined text-sm">lock</span>
                 <span>View HTTPS</span>
-              </a>
+              </button>
               <a id="modal-btn-virustotal" href="#" target="_blank" rel="noopener noreferrer" class="px-2 py-2 rounded-lg bg-white border border-border-default hover:bg-indigo-600 hover:text-white transition-all text-xs font-bold flex items-center justify-center gap-1 shadow-sm" title="Lookup on VirusTotal">
                 <span class="material-symbols-outlined text-sm">security</span>
                 <span>VirusTotal</span>
@@ -2271,7 +2286,7 @@
                 <span class="material-symbols-outlined text-sm">shield</span>
                 <span>AbuseIPDB</span>
               </a>
-              <button id="modal-btn-probe-source" onclick="runLiveSourceProbe()" type="button" class="col-span-2 sm:col-span-1 px-2 py-2 rounded-lg bg-primary-container text-white hover:bg-brand-hover transition-all text-xs font-bold flex items-center justify-center gap-1 shadow-sm cursor-pointer" title="Safely fetch headers, TLS diagnostics, and raw HTML source without browser protocol errors">
+              <button id="modal-btn-probe-source" onclick="runLiveSourceProbe()" type="button" class="col-span-2 sm:col-span-1 px-2 py-2 rounded-lg bg-primary-container text-white hover:bg-brand-hover transition-all text-xs font-bold flex items-center justify-center gap-1 shadow-sm cursor-pointer" title="Safely fetch headers, TCP banner, TLS diagnostics, and raw HTML source">
                 <span class="material-symbols-outlined text-sm">code</span>
                 <span>View Source</span>
               </button>
@@ -2337,6 +2352,15 @@
                   <!-- Headers populated here -->
                 </div>
               </details>
+
+              <!-- Sandboxed HTML Preview (shown when View HTTP/HTTPS receives HTML) -->
+              <div id="probe-html-preview-wrap" class="hidden flex-col gap-1">
+                <div class="flex items-center justify-between text-[10px] text-slate-400">
+                  <span class="font-bold uppercase tracking-wider">Sandboxed Endpoint Render (Scripts Disabled)</span>
+                  <a id="probe-direct-open-link" href="#" target="_blank" rel="noopener noreferrer" class="text-cyan-400 hover:underline font-semibold">Open Direct URL</a>
+                </div>
+                <iframe id="probe-html-preview" sandbox="" referrerpolicy="no-referrer" class="w-full h-44 rounded-lg border border-slate-700 bg-white"></iframe>
+              </div>
 
               <!-- Raw Source Body -->
               <div class="flex flex-col gap-1">
@@ -2462,21 +2486,53 @@
   <!-- ========================================== -->
   <script>
     // --- Application State ---
+    function normalizeApiBase(rawUrl) {
+      const s = String(rawUrl || '').trim().replace(/\/+$/, '');
+      if (!s) return '';
+      try {
+        const u = new URL(s);
+        if (u.protocol === 'http:' || u.protocol === 'https:') {
+          return u.origin + (u.pathname === '/' ? '' : u.pathname.replace(/\/+$/, ''));
+        }
+      } catch (e) {}
+      return '';
+    }
+
+    function resolveInitialApiBase() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const paramUrl = normalizeApiBase(params.get('apiBase') || params.get('backend'));
+        if (paramUrl) {
+          localStorage.setItem('aegis_api_base', paramUrl);
+          return paramUrl;
+        }
+        const saved = normalizeApiBase(localStorage.getItem('aegis_api_base'));
+        if (saved) return saved;
+      } catch (e) {}
+      return normalizeApiBase(window.AEGIS_CONFIG && window.AEGIS_CONFIG.apiBase) || window.location.origin;
+    }
+
     const STATE = {
-      apiBase: (window.AEGIS_CONFIG && window.AEGIS_CONFIG.apiBase) || window.location.origin,
+      apiBase: resolveInitialApiBase(),
       activeTab: 'soc-dashboard',
       isIngesting: true,
+      isServerless: false,
+      userSetPollRate: false,
       pollIntervalMs: 1000,
       pollTimer: null,
       totalFlows: 0,
       threatCount: 0,
       benignCount: 0,
+      prevTotalFlows: null,
+      prevThreatCount: null,
+      activeModelLabel: 'XGBClassifier',
+      liveThroughputPerSec: 0,
       alertsLogged: 0,
       incidentsGrouped: 0,
       layer1Hits: 0,
       zeroDayHits: 0,
       activeFwRules: 0,
-      confidenceThreshold: 0.5,
+      confidenceThreshold: 0.55,
       dryRunMode: false,
       driftPsi: 0.025,
       driftStatus: 'STABLE',
@@ -2494,12 +2550,17 @@
       STATE.activeTab = tabId;
       window.location.hash = tabId;
 
-      // Update Navigation Tab Styles
+      const mobileNav = document.getElementById('mobile-nav-select');
+      if (mobileNav) mobileNav.value = tabId;
+
+      // Update Navigation Tab Styles (preserving flex/icon layout classes)
       document.querySelectorAll('#main-nav a').forEach(a => {
+        const hasIconLayout = a.querySelector('.material-symbols-outlined') !== null;
+        const layoutCls = hasIconLayout ? ' flex items-center gap-1.5' : '';
         if (a.getAttribute('data-tab') === tabId) {
-          a.className = 'px-3 py-2 rounded text-sm nav-active transition-colors';
+          a.className = `px-3 py-2 rounded text-sm nav-active transition-colors${layoutCls}`;
         } else {
-          a.className = 'px-3 py-2 rounded text-sm text-text-muted hover:text-text-main hover:bg-bg-muted transition-colors';
+          a.className = `px-3 py-2 rounded text-sm text-text-muted hover:text-text-main hover:bg-bg-muted transition-colors${layoutCls}`;
         }
       });
 
@@ -2607,22 +2668,55 @@
         if (healthRes.ok) {
           const data = await healthRes.json();
           const flowsData = flowsRes.ok ? await flowsRes.json() : null;
-          const capMode = flowsData?.capture_status?.mode || 'ONLINE';
-          const modeLabel = capMode === 'LIVE_CAPTURE' ? 'Live Sniffer' : (capMode === 'SOCKET_TELEMETRY' ? 'Socket Telemetry' : 'Engine Online');
+          const capMode = flowsData?.capture_status?.mode || data.capture_mode || 'ONLINE';
+          const modeLabelMap = {
+            CLOUD_SERVERLESS: 'Cloud Serverless',
+            TSHARK_PCAP: 'tshark PCAP',
+            SURICATA_EVE: 'Suricata EVE',
+            ZEEK_CONN: 'Zeek Conn',
+            OS_SOCKET_FLOW: 'OS Sockets',
+            LIVE_CAPTURE: 'Live Sniffer',
+            SOCKET_TELEMETRY: 'Socket Telemetry'
+          };
+          const modeLabel = modeLabelMap[capMode] || 'Engine Online';
 
           document.getElementById('engine-status-pill').className = 'hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded bg-status-benign-bg border border-status-benign-border';
           document.getElementById('engine-status-text').innerText = `${modeLabel} (${latency}ms)`;
           document.getElementById('engine-status-text').className = 'font-mono-code text-xs text-status-benign font-semibold';
           
-          STATE.totalFlows = Number(data.flows_analyzed || 0);
-          STATE.threatCount = Number(data.attacks_detected || 0);
+          STATE.isServerless = Boolean(data.serverless);
+          if (STATE.isServerless && !STATE.userSetPollRate && STATE.pollIntervalMs < 5000) {
+            STATE.pollIntervalMs = 5000;
+            clearInterval(STATE.pollTimer);
+            STATE.pollTimer = setInterval(pollBackend, STATE.pollIntervalMs);
+            const rateSel = document.getElementById('cfg-poll-rate');
+            if (rateSel) rateSel.value = '5000';
+            const pollLbl = document.getElementById('poll-interval-label');
+            if (pollLbl) pollLbl.innerText = 'Auto-Sync 5000ms (Cloud)';
+          }
+
+          const nextTotal = Number(data.flows_analyzed || 0);
+          const nextThreats = Number(data.attacks_detected || 0);
+          const prevTotal = STATE.prevTotalFlows !== null ? STATE.prevTotalFlows : nextTotal;
+          const prevThreats = STATE.prevThreatCount !== null ? STATE.prevThreatCount : nextThreats;
+          const totalDelta = Math.max(0, nextTotal - prevTotal);
+          const attackDelta = Math.max(0, nextThreats - prevThreats);
+          const benignDelta = Math.max(0, totalDelta - attackDelta);
+          STATE.prevTotalFlows = nextTotal;
+          STATE.prevThreatCount = nextThreats;
+          STATE.liveThroughputPerSec = Number((totalDelta / Math.max(0.5, STATE.pollIntervalMs / 1000)).toFixed(1));
+          STATE.streamHistory.push({ ts: Date.now(), benign: benignDelta, attack: attackDelta });
+          if (STATE.streamHistory.length > 24) STATE.streamHistory.shift();
+
+          STATE.totalFlows = nextTotal;
+          STATE.threatCount = nextThreats;
           STATE.benignCount = Math.max(0, STATE.totalFlows - STATE.threatCount);
           STATE.alertsLogged = Number(data.alerts_logged || STATE.threatCount);
           STATE.incidentsGrouped = Number(data.incidents_grouped || 0);
           STATE.layer1Hits = Number(data.layer1_rule_hits || 0);
           STATE.zeroDayHits = Number(data.zero_day_anomalies || 0);
           STATE.activeFwRules = Number(data.active_firewall_rules || 0);
-          STATE.confidenceThreshold = Number(data.confidence_threshold ?? 0.5);
+          STATE.confidenceThreshold = Number(data.confidence_threshold ?? 0.55);
           STATE.dryRunMode = Boolean(data.dry_run_mode);
           STATE.driftPsi = Number(data.drift_psi ?? 0.025);
           STATE.driftStatus = String(data.drift_status || 'STABLE');
@@ -2631,8 +2725,13 @@
             document.getElementById('kpi-uptime').innerText = Math.round(data.uptime_seconds) + 's';
           }
           if (data.active_model) {
-            document.getElementById('kpi-model-name').innerText = data.active_model;
+            STATE.activeModelLabel = String(data.active_model);
+            document.getElementById('kpi-model-name').innerText = STATE.activeModelLabel;
+            const hdrModel = document.getElementById('header-active-model');
+            if (hdrModel) hdrModel.innerText = `${STATE.activeModelLabel} Active`;
           }
+          const pktRateEl = document.getElementById('kpi-pkt-rate');
+          if (pktRateEl) pktRateEl.innerText = `${STATE.liveThroughputPerSec}/s`;
           document.getElementById('kpi-latency').innerText = `${latency} ms`;
 
           if (flowsData && Array.isArray(flowsData.flows) && flowsData.flows.length > 0) {
@@ -2668,8 +2767,8 @@
                 top_heuristics: f.top_heuristics
               });
             }
-          } else {
-            // Pull real active OS sockets directly if flow buffer is warming up
+          } else if (!STATE.isServerless) {
+            // Pull real active OS sockets directly if flow buffer is warming up on a live host
             try {
               const portsRes = await fetch(`${STATE.apiBase}/system/ports?working_only=1`, { signal: AbortSignal.timeout(1500) });
               if (portsRes.ok) {
@@ -2701,6 +2800,7 @@
             } catch (e) {}
           }
           updateKpis();
+          if (STATE.activeTab === 'soc-dashboard') renderCanvasCharts();
           return;
         }
       } catch (err) {
@@ -3062,7 +3162,7 @@
       }
       const sPortNum = parseInt(f.srcPort || '0', 10);
       const dPortNum = parseInt(targetPort || '0', 10);
-      if (dPortNum >= 49152 && sPortNum > 0 && sPortNum < 49152 && !isWildcard(cleanIp(f.srcIp))) {
+      if (dPortNum >= 32768 && sPortNum > 0 && sPortNum < 32768 && !isWildcard(cleanIp(f.srcIp))) {
         targetIp = cleanIp(f.srcIp);
         targetPort = String(sPortNum);
       }
@@ -3076,20 +3176,23 @@
       const httpsPort = targetPort === '80' ? '443' : targetPort;
       const httpDirectUrl = `http://${urlHost}${httpPort === '80' ? '' : ':' + httpPort}/`;
       const httpsDirectUrl = `https://${urlHost}${httpsPort === '443' ? '' : ':' + httpsPort}/`;
-      const httpProxyUrl = `${STATE.apiBase}/api/proxy?ip=${encodeURIComponent(targetIp)}&port=${encodeURIComponent(httpPort)}&scheme=http&allow_local=1`;
-      const httpsProxyUrl = `${STATE.apiBase}/api/proxy?ip=${encodeURIComponent(targetIp)}&port=${encodeURIComponent(httpsPort)}&scheme=https&allow_local=1`;
 
       const httpBtn = document.getElementById('modal-btn-view-http');
       if (httpBtn) {
-        httpBtn.href = httpProxyUrl;
-        httpBtn.title = `View HTTP via AEGIS Proxy (${httpDirectUrl})`;
+        httpBtn.dataset.directUrl = httpDirectUrl;
+        httpBtn.dataset.port = httpPort;
+        httpBtn.title = `Inspect HTTP via AEGIS Proxy (${httpDirectUrl})`;
       }
 
       const httpsBtn = document.getElementById('modal-btn-view-https');
       if (httpsBtn) {
-        httpsBtn.href = httpsProxyUrl;
-        httpsBtn.title = `View HTTPS via AEGIS Proxy (${httpsDirectUrl})`;
+        httpsBtn.dataset.directUrl = httpsDirectUrl;
+        httpsBtn.dataset.port = httpsPort;
+        httpsBtn.title = `Inspect HTTPS via AEGIS Proxy (${httpsDirectUrl})`;
       }
+
+      const htmlWrap = document.getElementById('probe-html-preview-wrap');
+      if (htmlWrap) htmlWrap.classList.add('hidden');
 
       const vtBtn = document.getElementById('modal-btn-virustotal');
       if (vtBtn) {
@@ -3207,9 +3310,116 @@
 
     let CURRENT_INSPECTED_TARGET = { ip: '127.0.0.1', port: 80 };
 
+    function normalizeInspectEndpoint(rawIp, rawPort) {
+      let ip = String(rawIp || '').trim().replace(/^\[|\]$/g, '');
+      if (!ip || ip === '-' || ip === '0.0.0.0' || ip === '::' || ip === '*') {
+        ip = '127.0.0.1';
+      }
+      const pNum = parseInt(String(rawPort || '80'), 10);
+      const port = Number.isInteger(pNum) && pNum > 0 && pNum <= 65535 ? String(pNum) : '80';
+      return { ip, port };
+    }
+
+    async function openPortProxyPreview(scheme = 'http') {
+      const baseTarget = normalizeInspectEndpoint(CURRENT_INSPECTED_TARGET.ip, CURRENT_INSPECTED_TARGET.port);
+      const ip = baseTarget.ip;
+      let port = baseTarget.port;
+      if (scheme === 'http' && port === '443') port = '80';
+      if (scheme === 'https' && port === '80') port = '443';
+
+      const box = document.getElementById('modal-source-probe-box');
+      const badge = document.getElementById('probe-status-badge');
+      const codeEl = document.getElementById('probe-source-code');
+      const diagAlert = document.getElementById('probe-diag-alert');
+      const diagText = document.getElementById('probe-diag-text');
+      const srvEl = document.getElementById('probe-meta-server');
+      const ptrEl = document.getElementById('probe-meta-ptr');
+      const httpCodeEl = document.getElementById('probe-meta-code');
+      const typeEl = document.getElementById('probe-meta-type');
+      const bodySizeEl = document.getElementById('probe-body-size');
+      const htmlWrap = document.getElementById('probe-html-preview-wrap');
+      const htmlFrame = document.getElementById('probe-html-preview');
+      const directLink = document.getElementById('probe-direct-open-link');
+
+      if (box) box.classList.remove('hidden');
+      if (htmlWrap) htmlWrap.classList.add('hidden');
+      if (diagAlert) diagAlert.classList.add('hidden');
+      if (badge) {
+        badge.innerText = `FETCHING ${scheme.toUpperCase()}...`;
+        badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-600/30 animate-pulse';
+      }
+      if (codeEl) codeEl.innerText = `Proxying authenticated ${scheme.toUpperCase()} request to ${ip}:${port}...`;
+
+      try {
+        await ensureApiToken(true);
+        if (!AEGIS_API_TOKEN) {
+          throw new Error('Operator sign-in required to inspect ports via proxy.');
+        }
+        const apiBase = STATE.apiBase || window.location.origin;
+        const proxyUrl = `${apiBase}/api/proxy?ip=${encodeURIComponent(ip)}&port=${encodeURIComponent(port)}&scheme=${encodeURIComponent(scheme)}&allow_local=1`;
+        const resp = await fetch(proxyUrl, {
+          headers: authHeaders()
+        });
+
+        if (resp.status === 401) {
+          openAdminAuthModal('Sign in to inspect ports via AEGIS proxy.');
+          throw new Error('Operator authentication required (HTTP 401).');
+        }
+
+        const cType = resp.headers.get('content-type') || 'text/plain';
+        const text = await resp.text();
+
+        if (!resp.ok && cType.includes('application/json')) {
+          let errMsg = `Proxy returned HTTP ${resp.status}`;
+          try {
+            const parsed = JSON.parse(text);
+            if (parsed.error) errMsg = parsed.error;
+          } catch {}
+          if (diagAlert && diagText) {
+            diagAlert.classList.remove('hidden');
+            diagText.innerHTML = `<strong>${scheme.toUpperCase()} Proxy Diagnostic:</strong> ${escapeHtml(errMsg)}<br><span class="text-slate-300">Running raw TCP & protocol probe fallback on ${escapeHtml(ip)}:${escapeHtml(port)}...</span>`;
+          }
+          await runLiveSourceProbe(ip, port);
+          return;
+        }
+
+        if (srvEl) srvEl.innerText = resp.headers.get('server') || `${scheme.toUpperCase()} Service`;
+        if (ptrEl) ptrEl.innerText = ip;
+        if (httpCodeEl) httpCodeEl.innerText = `HTTP ${resp.status}`;
+        if (typeEl) typeEl.innerText = cType.split(';')[0];
+        if (bodySizeEl) bodySizeEl.innerText = `${text.length} chars`;
+        if (codeEl) codeEl.innerText = text || '(Empty response body)';
+        if (badge) {
+          badge.innerText = `HTTP ${resp.status}`;
+          badge.className = resp.ok
+            ? 'px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-600/30'
+            : 'px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-600/30';
+        }
+
+        const urlHost = ip.includes(':') ? `[${ip}]` : ip;
+        const directUrl = `${scheme}://${urlHost}${((scheme === 'http' && port === '80') || (scheme === 'https' && port === '443')) ? '' : ':' + port}/`;
+        if (directLink) directLink.href = directUrl;
+        if (htmlWrap && htmlFrame && cType.toLowerCase().includes('text/html')) {
+          htmlFrame.srcdoc = text;
+          htmlWrap.classList.remove('hidden');
+          htmlWrap.classList.add('flex');
+        }
+      } catch (err) {
+        if (badge) {
+          badge.innerText = 'AUTH / PROXY ERROR';
+          badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-600/30';
+        }
+        if (codeEl) codeEl.innerText = `Error inspecting ${scheme.toUpperCase()} on ${ip}:${port}: ${err.message}`;
+      }
+    }
+
     async function runLiveSourceProbe(ipOverride, portOverride) {
-      const ip = ipOverride || CURRENT_INSPECTED_TARGET.ip || '127.0.0.1';
-      const port = portOverride || CURRENT_INSPECTED_TARGET.port || 80;
+      const target = normalizeInspectEndpoint(
+        ipOverride ?? CURRENT_INSPECTED_TARGET.ip,
+        portOverride ?? CURRENT_INSPECTED_TARGET.port
+      );
+      const ip = target.ip;
+      const port = target.port;
 
       const box = document.getElementById('modal-source-probe-box');
       const badge = document.getElementById('probe-status-badge');
@@ -3223,17 +3433,19 @@
       const headersCount = document.getElementById('probe-headers-count');
       const headersContent = document.getElementById('probe-headers-content');
       const bodySizeEl = document.getElementById('probe-body-size');
+      const htmlWrap = document.getElementById('probe-html-preview-wrap');
 
       if (box) box.classList.remove('hidden');
+      if (htmlWrap) htmlWrap.classList.add('hidden');
       if (badge) {
         badge.innerText = 'PROBING...';
         badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-600/30 animate-pulse';
       }
-      if (codeEl) codeEl.innerText = `Connecting to ${ip}:${port} and retrieving raw HTTP/HTTPS source safely via backend...\n(Bypassing browser TLS handshake checks)`;
+      if (codeEl) codeEl.innerText = `Connecting to ${ip}:${port} and retrieving raw HTTP/HTTPS/TCP source safely via backend...\n(Bypassing browser TLS handshake checks)`;
       if (diagAlert) diagAlert.classList.add('hidden');
 
       try {
-        await ensureApiToken();
+        await ensureApiToken(true);
         const apiBase = STATE.apiBase || window.location.origin;
         const resp = await fetch(`${apiBase}/api/probe?ip=${encodeURIComponent(ip)}&port=${encodeURIComponent(port)}&allow_local=1`, {
           headers: authHeaders()
@@ -3244,7 +3456,9 @@
         }
         if (!resp.ok) {
           const errPayload = await resp.json().catch(() => ({}));
-          throw new Error(errPayload.error || `Probe failed with HTTP ${resp.status}`);
+          const err = new Error(errPayload.error || `Probe failed with HTTP ${resp.status}`);
+          err.httpStatus = resp.status;
+          throw err;
         }
         const data = await resp.json();
 
@@ -3254,21 +3468,22 @@
         const cType = active.content_type || (data.tcp_banner ? 'raw/banner' : '-');
         const rawBody = active.body
           || (data.tcp_banner ? `[Raw TCP Service Banner on port ${data.target_port}]\n${data.tcp_banner}` : '')
+          || (data.tcp_open ? `[TCP Port ${data.target_port} is OPEN on ${data.target_ip}]\nService accepted TCP handshake but did not send HTTP or plain-text banner.` : '')
           || (data.https && data.https.error ? `[TLS Handshake Alert]\n${data.https.error}\n\n${data.diagnosis}` : '')
           || (data.http && data.http.error ? `[HTTP Probe Error]\n${data.http.error}\n\n${data.diagnosis}` : 'No response body received.');
 
         if (srvEl) srvEl.innerText = srv;
         if (ptrEl) ptrEl.innerText = data.reverse_dns || 'None (No PTR)';
-        if (httpCodeEl) httpCodeEl.innerText = statusCode ? `HTTP ${statusCode}` : 'N/A';
+        if (httpCodeEl) httpCodeEl.innerText = active.status ? `HTTP ${active.status}` : String(statusCode);
         if (typeEl) typeEl.innerText = cType;
         if (bodySizeEl) bodySizeEl.innerText = `${rawBody.length} chars`;
 
         // Render diagnostic alert (especially for Cloudflare / unsupported protocol)
         if (data.is_cloudflare || data.diagnosis) {
           if (diagAlert) diagAlert.classList.remove('hidden');
-          let diagMsg = `<strong>Protocol Diagnostics:</strong> ${data.diagnosis || ''}`;
+          let diagMsg = `<strong>Protocol Diagnostics:</strong> ${escapeHtml(data.diagnosis || '')}`;
           if (data.is_cloudflare) {
-            diagMsg += `<br><span class="text-amber-300 font-semibold mt-1 inline-block">💡 Why did you get "unsupported protocol" in Chrome?</span> This IP (<strong>${data.target_ip}</strong>) belongs to Cloudflare's Anycast proxy network. Direct IP access over HTTPS triggers an SSL alert 40 (handshake failure) because Cloudflare requires a registered domain name (SNI). The raw HTTP status and source above were fetched directly.`;
+            diagMsg += `<br><span class="text-amber-300 font-semibold mt-1 inline-block">💡 Why did you get "unsupported protocol" in Chrome?</span> This IP (<strong>${escapeHtml(data.target_ip)}</strong>) belongs to Cloudflare's Anycast proxy network. Direct IP access over HTTPS triggers an SSL alert 40 (handshake failure) because Cloudflare requires a registered domain name (SNI). The raw HTTP status and source above were fetched directly.`;
           }
           if (diagText) diagText.innerHTML = diagMsg;
         }
@@ -3289,17 +3504,23 @@
         if (codeEl) codeEl.innerText = rawBody;
 
         if (badge) {
-          badge.innerText = statusCode ? `HTTP ${statusCode}` : 'COMPLETE';
-          badge.className = (active.status === 200) 
+          badge.innerText = active.status ? `HTTP ${active.status}` : (data.tcp_open ? 'TCP OPEN' : 'COMPLETE');
+          badge.className = (active.status === 200 || data.tcp_open)
             ? 'px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-600/30'
             : 'px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-600/30';
         }
       } catch (err) {
         if (badge) {
-          badge.innerText = 'PROBE ERROR';
+          badge.innerText = err.httpStatus === 403 ? 'SSRF BLOCKED' : 'PROBE ERROR';
           badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-600/30';
         }
-        if (codeEl) codeEl.innerText = `Error performing probe: ${err.message}\nMake sure AEGIS backend (http://localhost:8000) is running.`;
+        if (codeEl) {
+          codeEl.innerText = err.httpStatus === 403
+            ? `SSRF Protection Policy (${ip}:${port}):\n${err.message}\n\nNote: Private RFC1918 / Docker bridge gateway / cloud metadata IPs are blocked for outbound probing. Inspect the host service port (e.g. 127.0.0.1 or the host's own interface IP) or a public IP instead.`
+            : err.httpStatus
+              ? `Probe returned HTTP ${err.httpStatus}: ${err.message}`
+              : `Error performing probe: ${err.message}\nMake sure AEGIS backend (${STATE.apiBase || window.location.origin}) is running.`;
+        }
       }
     }
 
@@ -3375,6 +3596,14 @@
     // --- API Token & Operator Session Management (Memory-Only Bearer Token) ---
     let AEGIS_API_TOKEN = '';
     let AEGIS_AUTH_NEEDS_BOOTSTRAP = false;
+    let AUTH_MODAL_WAITERS = [];
+
+    function resolveAuthModalWaiters(token) {
+      const list = AUTH_MODAL_WAITERS.splice(0);
+      list.forEach((fn) => {
+        try { fn(token || ''); } catch (e) {}
+      });
+    }
 
     async function refreshAuthStatus() {
       try {
@@ -3410,8 +3639,11 @@
       setTimeout(() => document.getElementById('aegis-auth-passcode')?.focus(), 50);
     }
 
-    function closeAdminAuthModal() {
+    function closeAdminAuthModal(skipResolve = false) {
       document.getElementById('aegis-auth-modal')?.classList.add('hidden');
+      if (!skipResolve) {
+        resolveAuthModalWaiters(AEGIS_API_TOKEN || '');
+      }
     }
 
     async function submitAdminAuth() {
@@ -3434,7 +3666,8 @@
           AEGIS_API_TOKEN = data.token;
           AEGIS_AUTH_NEEDS_BOOTSTRAP = false;
           if (input) input.value = '';
-          closeAdminAuthModal();
+          closeAdminAuthModal(true);
+          resolveAuthModalWaiters(AEGIS_API_TOKEN);
           showToast('Operator session unlocked in memory.', 'benign');
           loadSiemSettings();
         } else {
@@ -3457,7 +3690,10 @@
       } catch (e) {}
       await refreshAuthStatus();
       if (promptOnRemote && !AEGIS_API_TOKEN) {
-        openAdminAuthModal();
+        openAdminAuthModal('Enter your AEGIS_ADMIN_PASSCODE (from .env) to inspect ports & run protected actions.');
+        return await new Promise((resolve) => {
+          AUTH_MODAL_WAITERS.push(resolve);
+        });
       }
       return AEGIS_API_TOKEN;
     }
@@ -3472,7 +3708,8 @@
     }
 
     async function submitAnalystFeedback(verdict) {
-      await ensureApiToken();
+      await ensureApiToken(true);
+      if (!AEGIS_API_TOKEN) return;
       const f = CURRENT_INSPECTED_FLOW;
       try {
         const res = await fetch(`${STATE.apiBase}/api/feedback`, {
@@ -3511,17 +3748,22 @@
       } catch (e) {}
     }
 
-    async function toggleFirewallBlockForCurrentFlow() {
+    async function toggleFirewallBlockForCurrentFlow(forceBlock = false) {
       const ip = CURRENT_INSPECTED_FLOW.srcIp;
       if (!ip) return;
 
       const isCurrentlyBlocked = FIREWALL_BLOCKED_IPS.has(ip);
+      if (forceBlock && isCurrentlyBlocked) {
+        showToast(`${ip} is already blocked by active IPS policy.`, 'info');
+        return;
+      }
       const endpoint = isCurrentlyBlocked ? '/api/firewall/unblock' : '/api/firewall/block';
       const direction = document.getElementById('modal-fw-direction')?.value || 'both';
       const ttlSeconds = parseInt(document.getElementById('modal-fw-ttl')?.value || '3600', 10);
 
       try {
-        await ensureApiToken();
+        await ensureApiToken(true);
+        if (!AEGIS_API_TOKEN) return;
         const res = await fetch(`${STATE.apiBase}${endpoint}`, {
           method: 'POST',
           headers: authHeaders(),
@@ -3628,7 +3870,8 @@
     async function whitelistEntity() {
       const src = (CURRENT_INSPECTED_FLOW.srcIp || document.getElementById('drawer-src').innerText.split(':')[0]).trim();
       try {
-        await ensureApiToken();
+        await ensureApiToken(true);
+        if (!AEGIS_API_TOKEN) return;
         const res = await fetch(`${STATE.apiBase}/api/whitelist/add`, {
           method: 'POST',
           headers: authHeaders(),
@@ -3645,16 +3888,25 @@
       }
     }
 
-    function toggleIngestion() {
+    async function toggleIngestion() {
       STATE.isIngesting = !STATE.isIngesting;
       const btn = document.getElementById('ingest-toggle-btn');
       const icon = document.getElementById('ingest-icon');
       const text = document.getElementById('ingest-text');
 
+      if (!STATE.isServerless && AEGIS_API_TOKEN) {
+        fetch(`${STATE.apiBase}${STATE.isIngesting ? '/api/capture/start' : '/api/capture/stop'}`, {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({})
+        }).catch(() => {});
+      }
+
       if (STATE.isIngesting) {
         btn.className = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary-container text-white hover:bg-brand-hover transition-colors shadow-sm';
         icon.innerText = 'play_arrow';
         text.innerText = 'Live Ingestion Active';
+        pollBackend();
         showToast('Live telemetry ingestion resumed.', 'benign');
       } else {
         btn.className = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-bg-muted text-text-muted hover:bg-surface-container transition-colors shadow-sm';
@@ -3687,10 +3939,17 @@
 
       try {
         await ensureApiToken(true);
+        if (!AEGIS_API_TOKEN) return;
+        const randomizeIp = Boolean(document.getElementById('sim-random-ip')?.checked ?? true);
         const res = await fetch(`${STATE.apiBase}/simulate`, {
           method: 'POST',
           headers: authHeaders(),
-          body: JSON.stringify({ count: count, attack_type: STATE.currentPreset }),
+          body: JSON.stringify({
+            count: count,
+            attack_type: STATE.currentPreset,
+            target_ip: target,
+            randomize_ip: randomizeIp
+          }),
           signal: AbortSignal.timeout(4000)
         });
         if (res.status === 401) {
@@ -3769,8 +4028,8 @@
           const data = await res.json();
           const grid = document.getElementById('adv-results-grid');
           if (grid) grid.classList.remove('hidden');
-          document.getElementById('adv-hyb-clean').innerText = `${(data.hybrid_v2.clean_detection_rate * 100).toFixed(1)}%`;
-          document.getElementById('adv-hyb-pert').innerText = `${(data.hybrid_v2.perturbed_detection_rate * 100).toFixed(1)}%`;
+          document.getElementById('adv-hyb-clean').innerText = `${Number(data.hybrid_v2.clean_detection_pct ?? 0).toFixed(1)}%`;
+          document.getElementById('adv-hyb-pert').innerText = `${Number(data.hybrid_v2.perturbed_detection_pct ?? 0).toFixed(1)}%`;
           document.getElementById('adv-hyb-drop').innerText = `-${data.hybrid_v2.evasion_drop_pct}%`;
           document.getElementById('adv-sup-drop').innerText = `-${data.supervised_only.evasion_drop_pct}%`;
           if (statusEl) statusEl.innerText = `Evaluated ${data.samples_tested} perturbed attacks`;
@@ -4175,7 +4434,8 @@
       showToast(`Switching active engine to: ${target.toUpperCase()}...`, 'info');
       try {
         const apiBase = STATE.apiBase || (window.AEGIS_CONFIG && window.AEGIS_CONFIG.apiBase) || window.location.origin;
-        await ensureApiToken();
+        await ensureApiToken(true);
+        if (!AEGIS_API_TOKEN) return;
         const resp = await fetch(`${apiBase}/api/models/switch`, {
           method: 'POST',
           headers: authHeaders(),
@@ -4518,7 +4778,7 @@
                 <span class="material-symbols-outlined text-xs">policy</span>
                 <span>Inspect</span>
               </button>
-              <button onclick="inspectDossierItem(${origIdx}, true); toggleFirewallBlockForCurrentFlow();" class="px-2.5 py-1 rounded bg-status-critical-bg text-status-critical font-bold hover:bg-status-critical hover:text-white transition-all text-xs flex items-center gap-1 cursor-pointer" type="button">
+              <button onclick="inspectDossierItem(${origIdx}, true); toggleFirewallBlockForCurrentFlow(true);" class="px-2.5 py-1 rounded bg-status-critical-bg text-status-critical font-bold hover:bg-status-critical hover:text-white transition-all text-xs flex items-center gap-1 cursor-pointer" type="button">
                 <span class="material-symbols-outlined text-xs">shield_with_heart</span>
                 <span>Block</span>
               </button>
@@ -4576,7 +4836,7 @@
                 <span class="material-symbols-outlined text-xs">policy</span>
                 <span>Inspect</span>
               </button>
-              <button onclick="inspectDossierItem(${origIdx}, false); toggleFirewallBlockForCurrentFlow();" class="px-2.5 py-1 rounded bg-status-critical-bg text-status-critical font-bold hover:bg-status-critical hover:text-white transition-all text-xs flex items-center gap-1 cursor-pointer" type="button">
+              <button onclick="inspectDossierItem(${origIdx}, false); toggleFirewallBlockForCurrentFlow(true);" class="px-2.5 py-1 rounded bg-status-critical-bg text-status-critical font-bold hover:bg-status-critical hover:text-white transition-all text-xs flex items-center gap-1 cursor-pointer" type="button">
                 <span class="material-symbols-outlined text-xs">shield_with_heart</span>
                 <span>Block</span>
               </button>
@@ -4611,10 +4871,21 @@
       showToast('SIEM JSON export generated and downloaded.', 'benign');
     }
 
+    function sanitizeCsvExportCell(value) {
+      const s = String(value ?? '');
+      const needsPrefix = /^[=+@]|^-[^0-9.]/.test(s);
+      const safe = needsPrefix ? `'${s}` : s;
+      if (/[",\r\n]/.test(safe)) {
+        return `"${safe.replace(/"/g, '""')}"`;
+      }
+      return safe;
+    }
+
     function exportCsvLog() {
       let csv = "timestamp,src_ip,dst_ip,src_port,dst_port,protocol,confidence,model,classification\n";
       STATE.recentAlerts.forEach(a => {
-        csv += `${a.timestamp},${a.src_ip},${a.dst_ip},${a.src_port},${a.dst_port},${a.protocol},${a.confidence},${a.model},${a.category || 'ATTACK'}\n`;
+        const row = [a.timestamp, a.src_ip, a.dst_ip, a.src_port, a.dst_port, a.protocol, a.confidence, a.model, a.category || 'ATTACK'];
+        csv += row.map(sanitizeCsvExportCell).join(',') + '\n';
       });
       const blob = new Blob([csv], { type: 'text/csv' });
       const url = URL.createObjectURL(blob);
@@ -4632,7 +4903,8 @@
         return;
       }
       try {
-        await ensureApiToken();
+        await ensureApiToken(true);
+        if (!AEGIS_API_TOKEN) return;
         const res = await fetch(`${STATE.apiBase}/api/firewall/bulk-block`, {
           method: 'POST',
           headers: authHeaders(),
@@ -4660,6 +4932,7 @@
         if (metricsRes.ok) {
           const data = await metricsRes.json();
           if (data.models && data.models.length > 0) {
+            STATE.liveChampionF1 = Number(data.models[0].F1 ?? data.models[0].F1_Score ?? 0.9956);
             renderBenchmarkTable(data.models);
           }
         }
@@ -4796,47 +5069,77 @@
       }
     }
 
-    // --- Simple Canvas Drawing for Live Telemetry Charts ---
+    // --- Live Telemetry Canvas Charts ---
     function renderCanvasCharts() {
-      // Area Chart
+      // Area Chart (Rolling Poll Window Deltas)
       const areaCanvas = document.getElementById('streamChartCanvas');
       if (areaCanvas && areaCanvas.parentElement && areaCanvas.parentElement.clientWidth >= 50) {
         const ctx = areaCanvas.getContext('2d');
         areaCanvas.width = areaCanvas.parentElement.clientWidth;
         areaCanvas.height = areaCanvas.parentElement.clientHeight || 250;
 
-        ctx.clearRect(0, 0, areaCanvas.width, areaCanvas.height);
-        
-        // Draw Benign Flow Area
+        const w = areaCanvas.width;
+        const h = areaCanvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        const padBottom = 18;
+        const plotH = Math.max(40, h - padBottom - 16);
+        const rawHist = STATE.streamHistory.slice(-20);
+        const series = [];
+        for (let i = 0; i < 20 - rawHist.length; i++) series.push({ benign: 0, attack: 0 });
+        series.push(...rawHist);
+
+        const maxVal = Math.max(5, ...series.map(p => p.benign + p.attack));
+
+        // Subtle baseline grid lines
+        ctx.strokeStyle = '#E2E8F0';
+        ctx.lineWidth = 1;
+        [0.25, 0.5, 0.75, 1].forEach(frac => {
+          const gy = h - padBottom - plotH * frac;
+          ctx.beginPath();
+          ctx.moveTo(0, gy);
+          ctx.lineTo(w, gy);
+          ctx.stroke();
+        });
+
+        // Benign Flow Area
         ctx.beginPath();
-        ctx.moveTo(0, areaCanvas.height);
-        for (let i = 0; i <= 20; i++) {
-          const x = (areaCanvas.width / 20) * i;
-          const y = areaCanvas.height - 40 - Math.sin(i * 0.5 + Date.now() * 0.002) * 20 - (i % 3 === 0 ? 30 : 0);
+        ctx.moveTo(0, h - padBottom);
+        series.forEach((p, idx) => {
+          const x = (w / Math.max(1, series.length - 1)) * idx;
+          const y = h - padBottom - (p.benign / maxVal) * plotH;
           ctx.lineTo(x, y);
-        }
-        ctx.lineTo(areaCanvas.width, areaCanvas.height);
+        });
+        ctx.lineTo(w, h - padBottom);
+        ctx.closePath();
         ctx.fillStyle = 'rgba(16, 185, 129, 0.15)';
         ctx.fill();
 
+        ctx.beginPath();
+        series.forEach((p, idx) => {
+          const x = (w / Math.max(1, series.length - 1)) * idx;
+          const y = h - padBottom - (p.benign / maxVal) * plotH;
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
         ctx.strokeStyle = '#10B981';
         ctx.lineWidth = 2;
         ctx.stroke();
 
-        // Draw Threat Spikes
+        // Attack Spike Line
         ctx.beginPath();
-        for (let i = 0; i <= 20; i++) {
-          const x = (areaCanvas.width / 20) * i;
-          const y = areaCanvas.height - (i === 14 || i === 18 ? 120 : (i % 5 === 0 ? 30 : 0));
-          if (i === 0) ctx.moveTo(x, y);
+        series.forEach((p, idx) => {
+          const x = (w / Math.max(1, series.length - 1)) * idx;
+          const y = h - padBottom - (p.attack / maxVal) * plotH;
+          if (idx === 0) ctx.moveTo(x, y);
           else ctx.lineTo(x, y);
-        }
+        });
         ctx.strokeStyle = '#EF4444';
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = 2;
         ctx.stroke();
       }
 
-      // Donut Chart
+      // Live Threat Distribution Donut Chart
       const donutCanvas = document.getElementById('donutChartCanvas');
       if (donutCanvas && donutCanvas.parentElement && donutCanvas.parentElement.clientWidth >= 50) {
         const ctx = donutCanvas.getContext('2d');
@@ -4850,35 +5153,63 @@
 
         ctx.clearRect(0, 0, donutCanvas.width, donutCanvas.height);
 
-        // Segments: Benign (96.5%), Portscan (2%), DoS (1%), BruteForce (0.5%)
-        const slices = [
-          { percent: 0.965, color: '#10B981', label: 'Benign (96.5%)' },
-          { percent: 0.020, color: '#F97316', label: 'Portscan (2.0%)' },
-          { percent: 0.010, color: '#EF4444', label: 'DoS (1.0%)' },
-          { percent: 0.005, color: '#8B5CF6', label: 'Brute Force (0.5%)' }
-        ];
+        const benignTotal = Math.max(0, STATE.benignCount);
+        const threatTotal = Math.max(0, STATE.threatCount);
+        const grandTotal = benignTotal + threatTotal;
+        const f1Pct = `${(Number(STATE.liveChampionF1 || 0.9956) * 100).toFixed(1)}% F1`;
 
-        let startAngle = -0.5 * Math.PI;
-        slices.forEach(s => {
-          const sliceAngle = s.percent * 2 * Math.PI;
+        if (grandTotal === 0) {
           ctx.beginPath();
-          ctx.arc(cx, cy, radius, startAngle, startAngle + sliceAngle);
-          ctx.arc(cx, cy, radius * 0.65, startAngle + sliceAngle, startAngle, true);
+          ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
+          ctx.arc(cx, cy, radius * 0.65, 2 * Math.PI, 0, true);
           ctx.closePath();
-          ctx.fillStyle = s.color;
+          ctx.fillStyle = '#E2E8F0';
           ctx.fill();
-          startAngle += sliceAngle;
-        });
+        } else {
+          const catCounts = {};
+          (STATE.recentAlerts || []).forEach(a => {
+            const c = String(a.category || a.attack_type || 'ATTACK').toUpperCase();
+            catCounts[c] = (catCounts[c] || 0) + 1;
+          });
+          const catEntries = Object.entries(catCounts).sort((a, b) => b[1] - a[1]).slice(0, 4);
+          const catSum = catEntries.reduce((s, [, v]) => s + v, 0);
+          const palette = ['#F97316', '#EF4444', '#8B5CF6', '#0EA5E9'];
+          const slices = [];
+          if (benignTotal > 0) {
+            slices.push({ percent: benignTotal / grandTotal, color: '#10B981' });
+          }
+          if (threatTotal > 0) {
+            if (catEntries.length > 0 && catSum > 0) {
+              catEntries.forEach(([, cnt], idx) => {
+                slices.push({ percent: (threatTotal / grandTotal) * (cnt / catSum), color: palette[idx % palette.length] });
+              });
+            } else {
+              slices.push({ percent: threatTotal / grandTotal, color: '#EF4444' });
+            }
+          }
+
+          let startAngle = -0.5 * Math.PI;
+          slices.forEach(s => {
+            const sliceAngle = s.percent * 2 * Math.PI;
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius, startAngle, startAngle + sliceAngle);
+            ctx.arc(cx, cy, radius * 0.65, startAngle + sliceAngle, startAngle, true);
+            ctx.closePath();
+            ctx.fillStyle = s.color;
+            ctx.fill();
+            startAngle += sliceAngle;
+          });
+        }
 
         // Center Text
         ctx.fillStyle = '#0F172A';
         ctx.font = 'bold 16px "JetBrains Mono", monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('99.6% F1', cx, cy - 8);
+        ctx.fillText(grandTotal === 0 ? '0 Flows' : f1Pct, cx, cy - 8);
         ctx.font = '10px "Geist", sans-serif';
         ctx.fillStyle = '#64748B';
-        ctx.fillText('XGBoost Ensemble', cx, cy + 12);
+        ctx.fillText((STATE.activeModelLabel || 'XGBoost').slice(0, 22), cx, cy + 12);
       }
     }
 
@@ -5252,7 +5583,7 @@
         });
         let optHtml = `<option value="ALL">All Applications (${HOST_STATE.ports.length})</option>`;
         Object.keys(appCounts).sort().forEach(app => {
-          optHtml += `<option value="${app}">${app} (${appCounts[app]})</option>`;
+          optHtml += `<option value="${escapeHtml(app)}">${escapeHtml(app)} (${appCounts[app]})</option>`;
         });
         appSelect.innerHTML = optHtml;
         if (curVal && (curVal === 'ALL' || appCounts[curVal])) {
@@ -5417,6 +5748,14 @@
         const jsRIp = (p.remote_ip || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         const jsRPort = String(p.remote_port || '');
         const jsAppParam = (appLabel || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        const hasValidRemote = p.remote_ip && p.remote_ip !== '-' && p.remote_ip !== '0.0.0.0' && p.remote_ip !== '::' && Number(p.remote_port || 0) > 0;
+        const preferLocalService = hasValidRemote && Number(p.local_port || 0) > 0 && Number(p.local_port || 0) < 32768 && Number(p.remote_port || 0) >= 32768;
+        const probeTarget = normalizeInspectEndpoint(
+          hasValidRemote && !preferLocalService ? p.remote_ip : p.local_ip,
+          hasValidRemote && !preferLocalService ? p.remote_port : p.local_port
+        );
+        const jsProbeIp = probeTarget.ip.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        const jsProbePort = probeTarget.port;
 
         const newBadge = p.is_new ? '<span class="ml-1.5 px-1.5 py-0.2 rounded text-[10px] bg-emerald-500 text-white font-bold animate-pulse">NEW</span>' : '';
         const workingIndicator = isWorking ? '<span class="w-1.5 h-1.5 rounded-full bg-status-benign mr-1 animate-pulse"></span>' : '';
@@ -5453,7 +5792,7 @@
                 <a href="https://www.virustotal.com/gui/ip-address/${p.remote_ip}" target="_blank" rel="noopener noreferrer" class="px-1.5 py-0.5 rounded bg-bg-muted hover:bg-indigo-600 hover:text-white text-text-muted text-[10px] font-bold border border-border-default transition-all" title="Check on VirusTotal">VT</a>
                 <a href="https://www.abuseipdb.com/check/${p.remote_ip}" target="_blank" rel="noopener noreferrer" class="px-1.5 py-0.5 rounded bg-bg-muted hover:bg-amber-600 hover:text-white text-text-muted text-[10px] font-bold border border-border-default transition-all" title="Check on AbuseIPDB">Abuse</a>
               ` : ''}
-              <button onclick="inspectSocketInSOC('${jsLAddr}', '${jsRAddr}', '${jsProto}', '${jsLIp}', '${jsLPort}', '${jsRIp}', '${jsRPort}', '${jsAppParam}'); runLiveSourceProbe('${jsRIp || jsLIp}', '${jsRPort || jsLPort || 80}');" class="px-2 py-1 rounded bg-bg-muted hover:bg-surface-container text-primary-container font-semibold text-xs border border-border-default transition-colors flex items-center gap-1 cursor-pointer" type="button" title="View HTTP/HTTPS Source and Protocol Diagnostics">
+              <button onclick="inspectSocketInSOC('${jsLAddr}', '${jsRAddr}', '${jsProto}', '${jsLIp}', '${jsLPort}', '${jsRIp}', '${jsRPort}', '${jsAppParam}'); runLiveSourceProbe('${jsProbeIp}', '${jsProbePort}');" class="px-2 py-1 rounded bg-bg-muted hover:bg-surface-container text-primary-container font-semibold text-xs border border-border-default transition-colors flex items-center gap-1 cursor-pointer" type="button" title="View HTTP/HTTPS/TCP Source and Protocol Diagnostics">
                 <span class="material-symbols-outlined text-xs">code</span>
                 <span>Source</span>
               </button>
@@ -5588,16 +5927,65 @@
       inspectRow(srcIp, srcPort, dstIp, dstPort, proto, false, '99.4', appName);
     }
 
-    // --- Settings & Tests ---
-    function testBackendHealth() {
-      STATE.apiBase = document.getElementById('cfg-api-url').value.trim();
-      pollBackend().then(() => {
-        showToast(`Tested connection to ${STATE.apiBase}`, 'info');
+    function syncApiBaseLinks() {
+      const base = STATE.apiBase || window.location.origin;
+      const suricataLink = document.getElementById('suricata-export-link');
+      if (suricataLink) suricataLink.href = `${base}/api/rules/suricata`;
+      const sampleCsvLink = document.getElementById('xai-sample-csv-link');
+      if (sampleCsvLink) sampleCsvLink.href = `${base}/api/xai/sample-csv/bigflow_nids_2026`;
+      document.querySelectorAll('img[data-result-src]').forEach(img => {
+        const rel = img.getAttribute('data-result-src');
+        if (rel) img.src = `${base}${rel}`;
       });
+    }
+
+    // --- Settings & Tests ---
+    async function switchBackendApiBase(nextBase) {
+      STATE.apiBase = nextBase;
+      AEGIS_API_TOKEN = '';
+      STATE.prevTotalFlows = null;
+      STATE.prevThreatCount = null;
+      STATE.streamHistory = [];
+      SEEN_FLOW_KEYS.clear();
+      syncApiBaseLinks();
+      const simEndpointEl = document.getElementById('sim-endpoint-label');
+      if (simEndpointEl) simEndpointEl.innerText = `${STATE.apiBase}/simulate`;
+      const simOnlineEl = document.getElementById('sim-console-online-line');
+      if (simOnlineEl) simOnlineEl.innerText = `POST ${STATE.apiBase}/simulate - Endpoint Online`;
+      await pollBackend();
+      await ensureApiToken(true);
+      loadSiemSettings();
+      loadDossierAlerts();
+      loadHostMonitorData(true);
+      loadXaiModelsData();
+      loadBenchmarkMetrics();
+      if (typeof loadXaiResearchLab === 'function') loadXaiResearchLab();
+    }
+
+    async function testBackendHealth() {
+      const raw = document.getElementById('cfg-api-url')?.value || '';
+      const normalized = normalizeApiBase(raw);
+      if (!normalized) {
+        showToast('Enter a valid http:// or https:// backend URL.', 'critical');
+        return;
+      }
+      try { localStorage.setItem('aegis_api_base', normalized); } catch (e) {}
+      await switchBackendApiBase(normalized);
+      showToast(`Connected to backend: ${STATE.apiBase}`, 'info');
+    }
+
+    async function resetBackendApiBase() {
+      try { localStorage.removeItem('aegis_api_base'); } catch (e) {}
+      const originBase = window.location.origin;
+      const input = document.getElementById('cfg-api-url');
+      if (input) input.value = originBase;
+      await switchBackendApiBase(originBase);
+      showToast(`Reset API Base URL to ${originBase}`, 'info');
     }
 
     function updatePollRate() {
       const rate = parseInt(document.getElementById('cfg-poll-rate').value, 10);
+      STATE.userSetPollRate = true;
       STATE.pollIntervalMs = rate;
       clearInterval(STATE.pollTimer);
       STATE.pollTimer = setInterval(pollBackend, STATE.pollIntervalMs);
@@ -5637,6 +6025,18 @@
           if (bDir && cfg.default_block_direction) bDir.value = cfg.default_block_direction;
           if (bTtl && cfg.default_ttl_seconds) bTtl.value = String(cfg.default_ttl_seconds);
           if (dryRun && cfg.dry_run_mode !== undefined) dryRun.checked = Boolean(cfg.dry_run_mode);
+          const pollSel = document.getElementById('cfg-poll-rate');
+          if (cfg.poll_rate_ms && !(STATE.isServerless && Number(cfg.poll_rate_ms) < 5000 && !STATE.userSetPollRate)) {
+            const restoredRate = Number(cfg.poll_rate_ms);
+            if (Number.isFinite(restoredRate) && restoredRate >= 500) {
+              STATE.pollIntervalMs = restoredRate;
+              if (pollSel) pollSel.value = String(restoredRate);
+              clearInterval(STATE.pollTimer);
+              STATE.pollTimer = setInterval(pollBackend, STATE.pollIntervalMs);
+              const pollLbl = document.getElementById('poll-interval-label');
+              if (pollLbl) pollLbl.innerText = `Auto-Sync ${restoredRate}ms`;
+            }
+          }
         }
       } catch (e) {}
       syncFirewallRules();
@@ -5648,7 +6048,7 @@
     async function saveSiemSettings() {
       const payload = {
         active_model: document.getElementById('cfg-active-model')?.value || 'ensemble',
-        confidence_threshold: Math.min(0.99, Math.max(0.50, Number(document.getElementById('cfg-conf-threshold')?.value || 50) / 100.0)),
+        confidence_threshold: Math.min(0.99, Math.max(0.50, Number(document.getElementById('cfg-conf-threshold')?.value || 55) / 100.0)),
         default_block_direction: document.getElementById('cfg-block-dir')?.value || 'in',
         default_ttl_seconds: parseInt(document.getElementById('cfg-block-ttl')?.value || '3600', 10),
         dry_run_mode: Boolean(document.getElementById('cfg-dry-run')?.checked),
@@ -5659,7 +6059,8 @@
         poll_rate_ms: STATE.pollIntervalMs
       };
       try {
-        await ensureApiToken();
+        await ensureApiToken(true);
+        if (!AEGIS_API_TOKEN) return;
         const res = await fetch(`${STATE.apiBase}/api/settings`, {
           method: 'POST',
           headers: authHeaders(),
@@ -5690,7 +6091,7 @@
             <div class="flex items-center gap-1.5">
               <span class="font-bold text-status-critical">${escapeHtml(r.ip)}</span>
               <span class="px-1.5 py-0.2 rounded bg-white text-[10px] font-bold text-text-main border border-border-default">dir=${escapeHtml(r.direction || 'in')}</span>
-              ${r.dry_run ? '<span class="px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">DRY-RUN</span>' : ''}
+              ${r.dry_run ? '<span class="px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">DRY-RUN</span>' : (r.active === false ? '<span class="px-1.5 py-0.2 rounded bg-slate-100 text-slate-700 text-[10px] font-bold">POLICY ONLY (NON-ADMIN)</span>' : '<span class="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">OS ENFORCED</span>')}
             </div>
             <div class="text-[10px] text-text-muted truncate">${escapeHtml(r.reason || 'Blocked')} • Expires: ${escapeHtml((r.expires_at || '').slice(11, 19))} UTC</div>
           </div>
@@ -5703,7 +6104,8 @@
 
     async function unblockIpFromSettings(ip) {
       try {
-        await ensureApiToken();
+        await ensureApiToken(true);
+        if (!AEGIS_API_TOKEN) return;
         const res = await fetch(`${STATE.apiBase}/api/firewall/unblock`, {
           method: 'POST',
           headers: authHeaders(),
@@ -5767,7 +6169,8 @@
       const ip = (input?.value || '').trim();
       if (!ip) return;
       try {
-        await ensureApiToken();
+        await ensureApiToken(true);
+        if (!AEGIS_API_TOKEN) return;
         const res = await fetch(`${STATE.apiBase}/api/whitelist/add`, {
           method: 'POST',
           headers: authHeaders(),
@@ -5786,7 +6189,8 @@
 
     async function removeWhitelistIp(ip) {
       try {
-        await ensureApiToken();
+        await ensureApiToken(true);
+        if (!AEGIS_API_TOKEN) return;
         const res = await fetch(`${STATE.apiBase}/api/whitelist/remove`, {
           method: 'POST',
           headers: authHeaders(),
@@ -5829,7 +6233,8 @@
         return;
       }
       try {
-        await ensureApiToken();
+        await ensureApiToken(true);
+        if (!AEGIS_API_TOKEN) return;
         const res = await fetch(`${STATE.apiBase}/api/settings/test-webhook`, {
           method: 'POST',
           headers: authHeaders(),
@@ -5865,6 +6270,7 @@
 
     // --- Bootstrapping ---
     window.addEventListener('DOMContentLoaded', () => {
+      syncApiBaseLinks();
       const apiUrlInput = document.getElementById('cfg-api-url');
       if (apiUrlInput && !apiUrlInput.value) {
         apiUrlInput.value = STATE.apiBase;
@@ -6189,7 +6595,8 @@
     }
 
     async function toggleTrustAwareXaiMode(enabled) {
-      await ensureApiToken();
+      await ensureApiToken(true);
+      if (!AEGIS_API_TOKEN) return;
       try {
         await fetch(`${STATE.apiBase}/api/xai/trust-mode`, {
           method: 'POST',
@@ -6208,7 +6615,14 @@
         btn.disabled = true;
         btn.innerHTML = '<span class="material-symbols-outlined text-sm animate-spin">progress_activity</span><span>Training DT/RF/XGB/ET...</span>';
       }
-      await ensureApiToken();
+      await ensureApiToken(true);
+      if (!AEGIS_API_TOKEN) {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<span class="material-symbols-outlined text-sm">model_training</span><span>Train Models Live</span>';
+        }
+        return;
+      }
       try {
         const res = await fetch(`${STATE.apiBase}/api/xai/retrain`, {
           method: 'POST',
